@@ -1,0 +1,16 @@
+# Build outputs
+target/
+*.jar
+!/.mvn/wrapper/maven-wrapper.jar
+
+# Runtime local data & uploads
+data/
+uploads/
+logs/
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
