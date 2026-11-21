@@ -24,6 +24,7 @@ const state = {
     architectureFiles: []
   },
   sessionUploadedIds: new Set(),
+  activeUploadXhrs: new Set(),
   lightboxZoom: 1,
   confirmAction: null
 };
@@ -657,10 +658,16 @@ async function openSystemDrawer(systemId) {
 
 async function closeSystemDrawer(cleanupTempUploads = false) {
   els.drawerOverlay.classList.add('hidden');
-  if (cleanupTempUploads && state.sessionUploadedIds.size > 0) {
-    const ids = [...state.sessionUploadedIds];
-    state.sessionUploadedIds.clear();
-    await Promise.allSettled(ids.map((id) => api.deleteFile(id)));
+  if (cleanupTempUploads) {
+    for (const xhr of state.activeUploadXhrs) {
+      xhr.abort();
+    }
+    state.activeUploadXhrs.clear();
+    if (state.sessionUploadedIds.size > 0) {
+      const ids = [...state.sessionUploadedIds];
+      state.sessionUploadedIds.clear();
+      await Promise.allSettled(ids.map((id) => api.deleteFile(id)));
+    }
   }
 }
 
@@ -778,9 +785,17 @@ async function handleVideoFileSelect(e) {
   if (!file) return;
 
   showProgress(els.videoUploadProgress, 0);
+  let activeXhr = null;
   try {
-    const uploaded = await api.uploadFile(file, 'PROMO_VIDEO', (pct) => showProgress(els.videoUploadProgress, pct));
-    // If there was a previous unsaved temp video in this session, remove it
+    const uploaded = await api.uploadFile(
+      file,
+      'PROMO_VIDEO',
+      (pct) => showProgress(els.videoUploadProgress, pct),
+      (xhr) => {
+        activeXhr = xhr;
+        state.activeUploadXhrs.add(xhr);
+      }
+    );
     const prev = state.drawerMedia.promoVideoFile;
     if (prev && state.sessionUploadedIds.has(prev.id)) {
       state.sessionUploadedIds.delete(prev.id);
@@ -791,8 +806,11 @@ async function handleVideoFileSelect(e) {
     renderDrawerMediaLists();
     showToast('宣传视频上传成功');
   } catch (err) {
-    showFormError(err.message);
+    if (err.message !== 'UPLOAD_ABORTED') {
+      showFormError(err.message);
+    }
   } finally {
+    if (activeXhr) state.activeUploadXhrs.delete(activeXhr);
     hideProgress(els.videoUploadProgress);
   }
 }
@@ -807,13 +825,27 @@ async function handleMultiFileUpload(e, bizType) {
 
   for (const file of files) {
     showProgress(progressEl, 0);
+    let activeXhr = null;
     try {
-      const uploaded = await api.uploadFile(file, bizType, (pct) => showProgress(progressEl, pct));
+      const uploaded = await api.uploadFile(
+        file,
+        bizType,
+        (pct) => showProgress(progressEl, pct),
+        (xhr) => {
+          activeXhr = xhr;
+          state.activeUploadXhrs.add(xhr);
+        }
+      );
       state.sessionUploadedIds.add(uploaded.id);
       targetArr.push(uploaded);
       renderDrawerMediaLists();
     } catch (err) {
+      if (err.message === 'UPLOAD_ABORTED') {
+        break;
+      }
       showFormError(`文件 ${file.name} 上传失败：${err.message}`);
+    } finally {
+      if (activeXhr) state.activeUploadXhrs.delete(activeXhr);
     }
   }
   hideProgress(progressEl);
@@ -945,8 +977,18 @@ async function handleSaveSystem(e) {
       showToast('已更新系统档案');
     }
 
-    // Any temp uploads now belong to the saved system; clear tracking so close won't delete them
+    // Clean up any temp files uploaded in this session that were NOT submitted (e.g., uploaded video then switched to LINK/NONE)
+    const submittedIds = new Set([
+      ...(payload.promoVideoFileId ? [payload.promoVideoFileId] : []),
+      ...payload.pptFileIds,
+      ...payload.architectureFileIds
+    ]);
+    const unusedTempIds = [...state.sessionUploadedIds].filter((id) => !submittedIds.has(id));
     state.sessionUploadedIds.clear();
+    if (unusedTempIds.length > 0) {
+      await Promise.allSettled(unusedTempIds.map((id) => api.deleteFile(id)));
+    }
+
     await closeSystemDrawer(false);
     await refreshAll();
 
@@ -1059,6 +1101,9 @@ function renderCategoryManageList() {
       hideCatError();
       try {
         await api.deleteCategory(id);
+        if (els.catEditId.value === String(id)) {
+          resetCategoryForm();
+        }
         showToast(`已删除分类“${name}”`);
         await refreshAll();
       } catch (err) {
@@ -1091,6 +1136,9 @@ async function handleSaveCategory(e) {
     }
     resetCategoryForm();
     await refreshAll();
+    if (state.currentDetail) {
+      await openSystemDetail(state.currentDetail.id);
+    }
   } catch (err) {
     showCatError(err.message);
   }
@@ -1115,6 +1163,7 @@ function openLightbox(src, title, downloadUrl) {
   els.lightboxTitle.textContent = title || '系统架构图';
   els.lightboxImg.src = src;
   els.lightboxImg.style.transform = 'scale(1)';
+  els.btnZoomReset.textContent = '100%';
   els.lightboxDownload.href = downloadUrl || src;
   els.lightboxOverlay.classList.remove('hidden');
 }

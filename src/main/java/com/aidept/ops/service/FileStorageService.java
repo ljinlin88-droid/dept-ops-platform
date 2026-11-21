@@ -11,8 +11,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -86,6 +89,7 @@ public class FileStorageService {
             try (InputStream in = file.getInputStream()) {
                 Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
             }
+            registerRollbackCleanup(relativePath);
         } catch (IOException ex) {
             log.error("Failed to save uploaded file to {}", target, ex);
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "文件写入本地存储失败");
@@ -118,6 +122,7 @@ public class FileStorageService {
         try {
             Files.createDirectories(target.getParent());
             Files.write(target, content);
+            registerRollbackCleanup(relativePath);
         } catch (IOException ex) {
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "写入示例附件失败: " + safeName);
         }
@@ -149,6 +154,12 @@ public class FileStorageService {
     @Transactional
     public void deleteAttachment(Long id) {
         SystemAttachment attachment = getAttachment(id);
+        if (attachment.getSystem() != null) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "该附件已关联到系统档案，请通过编辑或删除对应系统来移除"
+            );
+        }
         deleteAttachments(List.of(attachment));
     }
 
@@ -162,17 +173,36 @@ public class FileStorageService {
                 .toList();
         attachmentRepository.deleteAll(attachments);
         attachmentRepository.flush();
-        for (String relPath : pathsToRemove) {
-            deletePhysicalFile(relPath);
-        }
+        deletePhysicalFiles(pathsToRemove);
     }
 
     public void deletePhysicalFiles(Collection<String> relativePaths) {
-        if (relativePaths == null) {
+        if (relativePaths == null || relativePaths.isEmpty()) {
             return;
         }
-        for (String relPath : relativePaths) {
-            deletePhysicalFile(relPath);
+        List<String> snapshot = List.copyOf(relativePaths);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    for (String relPath : snapshot) {
+                        deletePhysicalFile(relPath);
+                    }
+                }
+            });
+        } else {
+            for (String relPath : snapshot) {
+                deletePhysicalFile(relPath);
+            }
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.storage.orphan-cleanup-interval-ms:3600000}")
+    @Transactional
+    public void scheduledOrphanCleanup() {
+        int cleaned = cleanupOrphanFiles(Duration.ofHours(24));
+        if (cleaned > 0) {
+            log.info("Cleaned up {} expired orphan attachment files", cleaned);
         }
     }
 
@@ -182,6 +212,19 @@ public class FileStorageService {
         List<SystemAttachment> orphans = attachmentRepository.findBySystemIdIsNullAndCreatedAtBefore(threshold);
         deleteAttachments(orphans);
         return orphans.size();
+    }
+
+    private void registerRollbackCleanup(String relativePath) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        deletePhysicalFile(relativePath);
+                    }
+                }
+            });
+        }
     }
 
     public AttachmentResponse toResponse(SystemAttachment attachment) {

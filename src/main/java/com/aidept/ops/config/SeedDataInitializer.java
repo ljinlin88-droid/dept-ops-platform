@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,15 +32,18 @@ public class SeedDataInitializer implements ApplicationRunner {
     private final SystemCategoryRepository categoryRepository;
     private final ManagedSystemRepository systemRepository;
     private final FileStorageService fileStorageService;
+    private final TransactionTemplate transactionTemplate;
     private final boolean seedEnabled;
 
     public SeedDataInitializer(SystemCategoryRepository categoryRepository,
                                ManagedSystemRepository systemRepository,
                                FileStorageService fileStorageService,
+                               TransactionTemplate transactionTemplate,
                                @Value("${app.seed.enabled:true}") boolean seedEnabled) {
         this.categoryRepository = categoryRepository;
         this.systemRepository = systemRepository;
         this.fileStorageService = fileStorageService;
+        this.transactionTemplate = transactionTemplate;
         this.seedEnabled = seedEnabled;
     }
 
@@ -52,8 +55,11 @@ public class SeedDataInitializer implements ApplicationRunner {
         seedIfEmpty();
     }
 
-    @Transactional
     public void seedIfEmpty() {
+        transactionTemplate.executeWithoutResult(status -> doSeedIfEmpty());
+    }
+
+    private void doSeedIfEmpty() {
         if (categoryRepository.count() > 0) {
             return;
         }

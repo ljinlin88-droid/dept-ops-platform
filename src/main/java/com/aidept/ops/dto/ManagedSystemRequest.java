@@ -58,6 +58,6 @@ public record ManagedSystemRequest(
         String repoUrl,
 
         @Valid
-        List<ServerDeploymentDto> deployments
+        List<@NotNull(message = "服务器部署节点不能为空") @Valid ServerDeploymentDto> deployments
 ) {
 }

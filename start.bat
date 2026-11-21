@@ -8,10 +8,17 @@ cd /d "%SCRIPT_DIR%"
 if "%SERVER_PORT%"=="" set "SERVER_PORT=8080"
 set "JAR_PATH=%SCRIPT_DIR%target\ops-platform-1.0.0.jar"
 
-where java >nul 2>nul
-if errorlevel 1 (
-  echo [ERROR] 未检测到 Java 17 运行环境，请先安装 JDK 17 并配置 JAVA_HOME。
-  exit /b 1
+set "JAVA_BIN="
+if not "%JAVA_HOME%"=="" (
+  if exist "%JAVA_HOME%\bin\java.exe" set "JAVA_BIN=%JAVA_HOME%\bin\java.exe"
+)
+if "%JAVA_BIN%"=="" (
+  where java >nul 2>nul
+  if errorlevel 1 (
+    echo [ERROR] 未检测到 Java 17 运行环境，请先安装 JDK 17 并配置 JAVA_HOME。
+    exit /b 1
+  )
+  set "JAVA_BIN=java"
 )
 
 echo ================================================================
@@ -22,10 +29,14 @@ echo ================================================================
 
 if exist "%JAR_PATH%" (
   echo [start.bat] 检测到已构建的可执行包，直接离线启动: %JAR_PATH%
-  java -jar "%JAR_PATH%" %*
+  "%JAVA_BIN%" -jar "%JAR_PATH%" %*
   exit /b %errorlevel%
 )
 
 echo [start.bat] 未检测到预构建 JAR，使用 Maven Wrapper 从源码启动...
-call "%SCRIPT_DIR%mvnw.cmd" spring-boot:run %*
+if "%~1"=="" (
+  call "%SCRIPT_DIR%mvnw.cmd" spring-boot:run
+) else (
+  call "%SCRIPT_DIR%mvnw.cmd" spring-boot:run "-Dspring-boot.run.arguments=%*"
+)
 endlocal

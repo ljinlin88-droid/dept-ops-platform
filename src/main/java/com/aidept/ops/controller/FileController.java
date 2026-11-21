@@ -7,8 +7,8 @@ import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.service.FileStorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -68,7 +68,15 @@ public class FileController {
         long contentLength = Files.size(filePath);
         MediaType mediaType = resolveMediaType(attachment.getContentType());
 
-        List<HttpRange> ranges = requestHeaders.getRange();
+        List<HttpRange> ranges;
+        try {
+            ranges = requestHeaders.getRange();
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    .header(HttpHeaders.CONTENT_RANGE, "bytes */" + contentLength)
+                    .build();
+        }
+
         if (!ranges.isEmpty()) {
             HttpRange range = ranges.get(0);
             long start = range.getRangeStart(contentLength);
@@ -80,7 +88,7 @@ public class FileController {
             }
             long chunkLength = Math.min(MAX_CHUNK_BYTES, requestedEnd - start + 1);
             long actualEnd = start + chunkLength - 1;
-            Resource partialResource = new InputStreamResource(new BoundedFileInputStream(filePath, start, chunkLength));
+            Resource partialResource = new BoundedFileResource(filePath, start, chunkLength);
 
             ResponseEntity.BodyBuilder builder = ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
                     .contentType(mediaType)
@@ -147,13 +155,46 @@ public class FileController {
         }
     }
 
+    private static final class BoundedFileResource extends AbstractResource {
+        private final Path path;
+        private final long offset;
+        private final long length;
+
+        BoundedFileResource(Path path, long offset, long length) {
+            this.path = path;
+            this.offset = offset;
+            this.length = length;
+        }
+
+        @Override
+        public String getDescription() {
+            return "BoundedFileResource[" + path.getFileName() + " @" + offset + "+" + length + "]";
+        }
+
+        @Override
+        public long contentLength() {
+            return length;
+        }
+
+        @Override
+        public InputStream getInputStream() throws IOException {
+            return new BoundedFileInputStream(path, offset, length);
+        }
+    }
+
     private static final class BoundedFileInputStream extends InputStream {
         private final SeekableByteChannel channel;
         private long remaining;
 
         BoundedFileInputStream(Path path, long offset, long length) throws IOException {
-            this.channel = Files.newByteChannel(path, StandardOpenOption.READ);
-            this.channel.position(offset);
+            SeekableByteChannel opened = Files.newByteChannel(path, StandardOpenOption.READ);
+            try {
+                opened.position(offset);
+            } catch (IOException ex) {
+                opened.close();
+                throw ex;
+            }
+            this.channel = opened;
             this.remaining = length;
         }
 

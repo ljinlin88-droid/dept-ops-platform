@@ -1,8 +1,14 @@
 package com.aidept.ops.controller;
 
+import com.aidept.ops.common.PromoVideoType;
+import com.aidept.ops.common.SystemStatus;
 import com.aidept.ops.config.StorageProperties;
+import com.aidept.ops.entity.ManagedSystem;
 import com.aidept.ops.entity.SystemAttachment;
+import com.aidept.ops.entity.SystemCategory;
+import com.aidept.ops.repository.ManagedSystemRepository;
 import com.aidept.ops.repository.SystemAttachmentRepository;
+import com.aidept.ops.repository.SystemCategoryRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,11 +49,19 @@ class FileControllerTest {
     private SystemAttachmentRepository attachmentRepository;
 
     @Autowired
+    private ManagedSystemRepository systemRepository;
+
+    @Autowired
+    private SystemCategoryRepository categoryRepository;
+
+    @Autowired
     private StorageProperties storageProperties;
 
     @BeforeEach
     void setUp() {
         attachmentRepository.deleteAll();
+        systemRepository.deleteAll();
+        categoryRepository.deleteAll();
     }
 
     @Test
@@ -152,5 +166,64 @@ class FileControllerTest {
         assertThat(entity.getStoredPath()).doesNotContain("..");
 
         mockMvc.perform(delete("/api/v1/files/" + id)).andExpect(status().isOk());
+    }
+
+    @Test
+    void testMalformedRangeReturns416AndMissingFilePartReturns400() throws Exception {
+        MockMultipartFile video = new MockMultipartFile("file", "clip.mp4", "video/mp4", new byte[]{1, 2, 3, 4});
+        MvcResult res = mockMvc.perform(multipart("/api/v1/files/upload")
+                        .file(video)
+                        .param("bizType", "PROMO_VIDEO"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long id = objectMapper.readTree(res.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        mockMvc.perform(get("/api/v1/files/" + id + "/preview")
+                        .header(HttpHeaders.RANGE, "bytes=abc-"))
+                .andExpect(status().isRequestedRangeNotSatisfiable());
+
+        mockMvc.perform(multipart("/api/v1/files/upload")
+                        .param("bizType", "PPT"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(delete("/api/v1/files/" + id)).andExpect(status().isOk());
+    }
+
+    @Test
+    void testRejectDeletingAttachmentAlreadyBoundToSystem() throws Exception {
+        SystemCategory cat = new SystemCategory();
+        cat.setName("测试分类");
+        cat.setCode("TEST_CAT_FILE");
+        cat = categoryRepository.save(cat);
+
+        ManagedSystem sys = new ManagedSystem();
+        sys.setCategory(cat);
+        sys.setSystemCode("SYS-BOUND-1");
+        sys.setName("已绑定附件系统");
+        sys.setStatus(SystemStatus.RUNNING);
+        sys.setDescription("测试保护已绑定附件");
+        sys.setPromoVideoType(PromoVideoType.UPLOAD);
+        sys.setDevOwner("开发");
+        sys.setOpsOwner("运维");
+        sys = systemRepository.save(sys);
+
+        MockMultipartFile video = new MockMultipartFile("file", "bound.mp4", "video/mp4", new byte[]{1, 2, 3, 4});
+        MvcResult res = mockMvc.perform(multipart("/api/v1/files/upload")
+                        .file(video)
+                        .param("bizType", "PROMO_VIDEO"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long id = objectMapper.readTree(res.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        SystemAttachment att = attachmentRepository.findById(id).orElseThrow();
+        att.setSystem(sys);
+        attachmentRepository.saveAndFlush(att);
+
+        mockMvc.perform(delete("/api/v1/files/" + id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+
+        assertThat(attachmentRepository.existsById(id)).isTrue();
     }
 }

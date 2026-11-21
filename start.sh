@@ -43,4 +43,8 @@ fi
 
 # 3. Fallback to Maven Wrapper from source
 echo "[start.sh] 未检测到预构建 JAR，使用 Maven Wrapper 从源码启动..."
-exec "$SCRIPT_DIR/mvnw" spring-boot:run "$@"
+if [ "$#" -gt 0 ]; then
+  exec "$SCRIPT_DIR/mvnw" spring-boot:run "-Dspring-boot.run.arguments=$*"
+else
+  exec "$SCRIPT_DIR/mvnw" spring-boot:run
+fi

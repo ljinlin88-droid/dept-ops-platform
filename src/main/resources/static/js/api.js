@@ -1,11 +1,12 @@
 async function requestJson(url, options = {}) {
+  const { headers, ...rest } = options;
   const response = await fetch(url, {
+    ...rest,
     headers: {
       'Accept': 'application/json',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(options.headers || {})
-    },
-    ...options
+      ...(rest.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(headers || {})
+    }
   });
 
   let payload = null;
@@ -64,13 +65,16 @@ export const api = {
     return requestJson(`/api/v1/files/${id}`, { method: 'DELETE' });
   },
 
-  uploadFile(file, bizType, onProgress) {
+  uploadFile(file, bizType, onProgress, onCreateXhr) {
     return new Promise((resolve, reject) => {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('bizType', bizType);
 
       const xhr = new XMLHttpRequest();
+      if (typeof onCreateXhr === 'function') {
+        onCreateXhr(xhr);
+      }
       xhr.open('POST', '/api/v1/files/upload');
       xhr.responseType = 'json';
 
@@ -89,6 +93,7 @@ export const api = {
         }
       };
 
+      xhr.onabort = () => reject(new Error('UPLOAD_ABORTED'));
       xhr.onerror = () => reject(new Error('网络中断，文件上传失败'));
       xhr.send(formData);
     });

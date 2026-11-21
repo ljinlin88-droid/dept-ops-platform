@@ -19,7 +19,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -76,6 +78,7 @@ public class ManagedSystemService {
         ManagedSystem system = new ManagedSystem();
         applyFields(system, category, systemCode, request, media.videoType(), media.videoUrl());
         replaceDeployments(system, request.deployments());
+        system.setUpdatedAt(LocalDateTime.now());
 
         ManagedSystem saved = systemRepository.saveAndFlush(system);
         bindAttachments(saved, media.desiredAttachments());
@@ -96,6 +99,7 @@ public class ManagedSystemService {
 
         applyFields(system, category, systemCode, request, media.videoType(), media.videoUrl());
         replaceDeployments(system, request.deployments());
+        system.setUpdatedAt(LocalDateTime.now());
 
         ManagedSystem saved = systemRepository.saveAndFlush(system);
         syncAttachments(saved, media.desiredAttachments());
@@ -354,8 +358,16 @@ public class ManagedSystemService {
     }
 
     private boolean isSafeHttpUrl(String url) {
-        String lower = url.toLowerCase(Locale.ROOT);
-        return lower.startsWith("http://") || lower.startsWith("https://");
+        try {
+            URI uri = URI.create(url);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            return scheme != null
+                    && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                    && host != null && !host.isBlank();
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private List<Long> uniqueNonNull(List<Long> ids) {

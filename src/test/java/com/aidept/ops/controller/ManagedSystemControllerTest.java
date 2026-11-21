@@ -233,6 +233,26 @@ class ManagedSystemControllerTest {
                         .content(badPayload))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
+
+        // Hostless URL and null deployment element must both return 400 (not 500)
+        String hostlessAndNullDeploy = """
+                {
+                  "categoryId": %d,
+                  "name": "非法主机名与空节点测试",
+                  "description": "测试URL与数组元素校验",
+                  "promoVideoType": "LINK",
+                  "promoVideoUrl": "https://",
+                  "devOwner": "开发A",
+                  "opsOwner": "运维B",
+                  "deployments": [null]
+                }
+                """.formatted(category.getId());
+
+        mockMvc.perform(post("/api/v1/systems")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(hostlessAndNullDeploy))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
     }
 
     @Test
