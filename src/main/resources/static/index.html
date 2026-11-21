@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>部门运维系统管理平台 · 人工智能事业部</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <button id="btnToggleSidebar" class="icon-btn mobile-only" type="button" aria-label="切换分类栏">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 17.5h7M17.5 14v7"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">部门运维系统管理平台</span>
+          <span class="brand-sub">人工智能事业部</span>
+        </div>
+      </div>
+
+      <div class="topbar-search">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="globalSearchInput" type="search" placeholder="搜索系统名称、编码、负责人或服务器 IP..." autocomplete="off" />
+      </div>
+
+      <div class="topbar-actions">
+        <a class="btn btn-ghost" href="/swagger-ui.html" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>API 文档</span>
+        </a>
+        <button id="btnCreateSystem" class="btn btn-primary" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>录入系统</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Workspace Layout -->
+    <div class="workspace">
+      <!-- Category Sidebar -->
+      <aside id="sidebar" class="sidebar" aria-label="系统分类导航">
+        <div class="sidebar-header">
+          <span class="sidebar-title">系统分类</span>
+          <button id="btnManageCategories" class="link-btn" type="button">管理分类</button>
+        </div>
+        <nav id="categoryNav" class="category-nav"></nav>
+        <div class="sidebar-footer">
+          <div class="sidebar-hint">用于内部长期运维系统归档与项目交接查阅，点击任意系统查看部署详情与资料。</div>
+        </div>
+      </aside>
+      <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+      <!-- Main Content Pane -->
+      <main id="mainPane" class="main-pane">
+        <!-- List View -->
+        <section id="listView" class="view-section">
+          <div class="view-header">
+            <div class="view-heading">
+              <h1 id="currentCategoryTitle">全部运维系统</h1>
+              <p id="currentCategoryDesc" class="view-subtitle">集中展示事业部所有长期运行的系统台账、服务器部署与交接文档</p>
+            </div>
+            <div id="ledgerMetrics" class="metrics-strip"></div>
+          </div>
+
+          <div class="toolbar">
+            <div id="statusFilters" class="segmented-control" role="tablist" aria-label="按运行状态筛选">
+              <button class="seg-btn active" data-status="" type="button">全部状态</button>
+              <button class="seg-btn" data-status="RUNNING" type="button">运行中</button>
+              <button class="seg-btn" data-status="MAINTENANCE" type="button">维护中</button>
+              <button class="seg-btn" data-status="DEPRECATED" type="button">待下线</button>
+            </div>
+            <div id="resultCountText" class="toolbar-meta"></div>
+          </div>
+
+          <div class="ledger-card">
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th style="width: 28%;">系统名称 / 编码</th>
+                    <th style="width: 14%;">系统分类</th>
+                    <th style="width: 10%;">运行状态</th>
+                    <th style="width: 15%;">开发 / 运维负责人</th>
+                    <th style="width: 15%;">服务器节点</th>
+                    <th style="width: 10%;">交接资料</th>
+                    <th style="width: 8%; text-align: right;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="systemTableBody"></tbody>
+              </table>
+            </div>
+            <div id="emptyState" class="empty-state hidden"></div>
+          </div>
+        </section>
+
+        <!-- Detail View -->
+        <section id="detailView" class="view-section hidden"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-over Drawer: Create / Edit System -->
+  <div id="systemDrawerOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer">
+      <div class="drawer-header">
+        <div>
+          <h2 id="drawerTitle">录入运维系统</h2>
+          <p class="drawer-sub">填写系统基础信息、责任人、多环境服务器部署及多媒体交接资料</p>
+        </div>
+        <button id="btnCloseDrawer" class="icon-btn" type="button" aria-label="关闭抽屉">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="systemForm" class="drawer-body" novalidate>
+        <div id="formErrorBanner" class="error-banner hidden"></div>
+
+        <!-- Section 1: Basic Info & Owners -->
+        <fieldset class="form-section">
+          <legend>基础信息与责任人</legend>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="fName">系统名称 <span class="req">*</span></label>
+              <input id="fName" name="name" type="text" maxlength="128" required placeholder="例如：企业级知识库问答平台" />
+            </div>
+            <div class="field">
+              <label for="fCategoryId">所属分类 <span class="req">*</span></label>
+              <select id="fCategoryId" name="categoryId" required></select>
+            </div>
+            <div class="field">
+              <label for="fSystemCode">系统编码</label>
+              <input id="fSystemCode" name="systemCode" type="text" maxlength="64" placeholder="留空自动生成，如 AI-RAG-01" />
+            </div>
+            <div class="field">
+              <label for="fStatus">运行状态</label>
+              <select id="fStatus" name="status">
+                <option value="RUNNING">运行中</option>
+                <option value="MAINTENANCE">维护中</option>
+                <option value="DEPRECATED">待下线</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fDevOwner">开发负责人 <span class="req">*</span></label>
+              <input id="fDevOwner" name="devOwner" type="text" maxlength="64" required placeholder="负责人姓名" />
+            </div>
+            <div class="field">
+              <label for="fDevOwnerContact">开发联系方式</label>
+              <input id="fDevOwnerContact" name="devOwnerContact" type="text" maxlength="128" placeholder="邮箱 / 企微 / 手机号（选填）" />
+            </div>
+            <div class="field">
+              <label for="fOpsOwner">运维负责人 <span class="req">*</span></label>
+              <input id="fOpsOwner" name="opsOwner" type="text" maxlength="64" required placeholder="负责人姓名" />
+            </div>
+            <div class="field">
+              <label for="fOpsOwnerContact">运维联系方式</label>
+              <input id="fOpsOwnerContact" name="opsOwnerContact" type="text" maxlength="128" placeholder="邮箱 / 企微 / 手机号（选填）" />
+            </div>
+            <div class="field">
+              <label for="fAccessUrl">系统访问地址</label>
+              <input id="fAccessUrl" name="accessUrl" type="url" maxlength="512" placeholder="https://example.aidept.local（选填）" />
+            </div>
+            <div class="field">
+              <label for="fRepoUrl">代码仓库地址</label>
+              <input id="fRepoUrl" name="repoUrl" type="url" maxlength="512" placeholder="https://git.aidept.local/...（选填）" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="fSummary">一句话简介</label>
+            <input id="fSummary" name="summary" type="text" maxlength="300" placeholder="用于台账列表快速扫读的系统定位概述（选填）" />
+          </div>
+          <div class="field">
+            <label for="fDescription">功能描述 <span class="req">*</span></label>
+            <textarea id="fDescription" name="description" rows="4" required placeholder="详细说明系统核心业务能力、上下游依赖及使用对象..."></textarea>
+          </div>
+        </fieldset>
+
+        <!-- Section 2: Servers & Deployments -->
+        <fieldset class="form-section">
+          <div class="section-head-row">
+            <legend>服务器与部署信息</legend>
+            <button id="btnAddDeployment" class="btn btn-sm btn-secondary" type="button">+ 添加服务器节点</button>
+          </div>
+          <div id="deploymentRows" class="deployment-editor-list"></div>
+        </fieldset>
+
+        <!-- Section 3: Promo Video -->
+        <fieldset class="form-section">
+          <legend>宣传视频</legend>
+          <div class="radio-row">
+            <label class="radio-option"><input type="radio" name="promoVideoType" value="NONE" checked /><span>暂不配置</span></label>
+            <label class="radio-option"><input type="radio" name="promoVideoType" value="LINK" /><span>填写视频链接</span></label>
+            <label class="radio-option"><input type="radio" name="promoVideoType" value="UPLOAD" /><span>本地上传视频</span></label>
+          </div>
+
+          <div id="videoLinkPanel" class="video-panel hidden">
+            <div class="field">
+              <label for="fPromoVideoUrl">视频访问链接 <span class="req">*</span></label>
+              <input id="fPromoVideoUrl" name="promoVideoUrl" type="url" maxlength="512" placeholder="https://intranet.aidept.local/videos/demo.mp4" />
+            </div>
+          </div>
+
+          <div id="videoUploadPanel" class="video-panel hidden">
+            <div class="upload-box">
+              <input id="videoFileInput" type="file" accept=".mp4,.webm,.mov,.m4v" class="file-input-hidden" />
+              <button id="btnTriggerVideoUpload" class="btn btn-secondary btn-sm" type="button">选择视频文件</button>
+              <span class="upload-hint">支持 MP4 / WebM / MOV / M4V，单文件上限 200MB</span>
+            </div>
+            <div id="videoUploadProgress" class="progress-wrap hidden"><div class="progress-bar"></div><span></span></div>
+            <div id="uploadedVideoItem" class="uploaded-list"></div>
+          </div>
+        </fieldset>
+
+        <!-- Section 4: Architecture Diagrams & PPT -->
+        <fieldset class="form-section">
+          <legend>架构图与汇报 PPT</legend>
+
+          <div class="media-upload-group">
+            <div class="field-label-row">
+              <label>系统架构图（可上传多张）</label>
+              <span class="upload-hint">支持 PNG / JPG / WebP / SVG / PDF</span>
+            </div>
+            <div class="upload-box">
+              <input id="archFileInput" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,.pdf" multiple class="file-input-hidden" />
+              <button id="btnTriggerArchUpload" class="btn btn-secondary btn-sm" type="button">上传架构图</button>
+              <span class="upload-hint">点击选择文件并立即上传</span>
+            </div>
+            <div id="archUploadProgress" class="progress-wrap hidden"><div class="progress-bar"></div><span></span></div>
+            <div id="uploadedArchList" class="uploaded-list"></div>
+          </div>
+
+          <div class="media-upload-group">
+            <div class="field-label-row">
+              <label>汇报 PPT（可上传多份）</label>
+              <span class="upload-hint">支持 PPT / PPTX / PDF</span>
+            </div>
+            <div class="upload-box">
+              <input id="pptFileInput" type="file" accept=".ppt,.pptx,.pdf" multiple class="file-input-hidden" />
+              <button id="btnTriggerPptUpload" class="btn btn-secondary btn-sm" type="button">上传汇报 PPT</button>
+              <span class="upload-hint">点击选择文件并立即上传</span>
+            </div>
+            <div id="pptUploadProgress" class="progress-wrap hidden"><div class="progress-bar"></div><span></span></div>
+            <div id="uploadedPptList" class="uploaded-list"></div>
+          </div>
+        </fieldset>
+      </form>
+
+      <div class="drawer-footer">
+        <button id="btnCancelDrawer" class="btn btn-secondary" type="button">取消</button>
+        <button id="btnSaveSystem" class="btn btn-primary" type="submit" form="systemForm">保存系统档案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Manage Categories -->
+  <div id="categoryModalOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="catModalTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="catModalTitle">系统分类管理</h2>
+        <button id="btnCloseCatModal" class="icon-btn" type="button" aria-label="关闭弹窗">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="catErrorBanner" class="error-banner hidden"></div>
+        <form id="categoryForm" class="cat-form" novalidate>
+          <input id="catEditId" type="hidden" />
+          <div class="cat-form-row">
+            <input id="catNameInput" type="text" maxlength="64" required placeholder="分类名称 *" />
+            <input id="catCodeInput" type="text" maxlength="64" placeholder="编码（留空自动生成）" />
+            <input id="catSortInput" type="number" value="10" placeholder="排序" style="width: 84px;" />
+          </div>
+          <div class="cat-form-row">
+            <input id="catDescInput" type="text" maxlength="255" placeholder="分类说明（选填）" />
+            <button id="btnSaveCategory" class="btn btn-primary btn-sm" type="submit">添加分类</button>
+            <button id="btnResetCatForm" class="btn btn-secondary btn-sm hidden" type="button">取消编辑</button>
+          </div>
+        </form>
+        <div id="categoryManageList" class="cat-manage-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete -->
+  <div id="confirmOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle">确认删除</h2>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-text"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnConfirmCancel" class="btn btn-secondary" type="button">取消</button>
+        <button id="btnConfirmOk" class="btn btn-danger" type="button">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox: Architecture Diagram Viewer -->
+  <div id="lightboxOverlay" class="overlay lightbox-overlay hidden" role="dialog" aria-modal="true" aria-label="架构图预览">
+    <div class="lightbox-frame">
+      <div class="lightbox-bar">
+        <span id="lightboxTitle" class="lightbox-title"></span>
+        <div class="lightbox-controls">
+          <button id="btnZoomOut" class="btn btn-sm btn-secondary" type="button">缩小</button>
+          <button id="btnZoomReset" class="btn btn-sm btn-secondary" type="button">100%</button>
+          <button id="btnZoomIn" class="btn btn-sm btn-secondary" type="button">放大</button>
+          <a id="lightboxDownload" class="btn btn-sm btn-primary" href="#" download>下载原图</a>
+          <button id="btnCloseLightbox" class="icon-btn" type="button" aria-label="关闭预览">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightboxImg" src="" alt="系统架构图" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
