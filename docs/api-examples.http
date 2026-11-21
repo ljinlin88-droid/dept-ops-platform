@@ -1,0 +1,128 @@
+### 部门运维系统管理平台（T-13）API 调用测试示例
+### 可直接在 IntelliJ IDEA / VS Code REST Client 中点击运行，或参考末尾 curl 命令
+
+@baseUrl = http://localhost:8080
+
+### 1. 查询所有系统分类（含各分类下系统数量）
+GET {{baseUrl}}/api/v1/categories
+Accept: application/json
+
+### 2. 新增系统分类
+POST {{baseUrl}}/api/v1/categories
+Content-Type: application/json
+
+{
+  "name": "语音与多模态服务",
+  "code": "AUDIO_MM",
+  "description": "语音识别、合成及多模态交互系统",
+  "sortOrder": 50
+}
+
+### 3. 修改系统分类（将 {id} 替换为实际分类 ID）
+PUT {{baseUrl}}/api/v1/categories/5
+Content-Type: application/json
+
+{
+  "name": "语音与多模态平台",
+  "code": "AUDIO_MM",
+  "description": "统一维护 ASR/TTS 与多模态推理服务",
+  "sortOrder": 45
+}
+
+### 4. 查询被管系统列表（支持按分类、状态、关键词及服务器IP组合筛选）
+GET {{baseUrl}}/api/v1/systems?status=RUNNING&keyword=10.20
+Accept: application/json
+
+### 5. 查看单个被管系统完整详情
+GET {{baseUrl}}/api/v1/systems/1
+Accept: application/json
+
+### 6. 上传附件示例（bizType 支持 PROMO_VIDEO / PPT / ARCHITECTURE）
+# curl 示例：
+# curl -X POST "http://localhost:8080/api/v1/files/upload?bizType=ARCHITECTURE" \
+#   -F "file=@./architecture.png"
+#
+# curl -X POST "http://localhost:8080/api/v1/files/upload?bizType=PPT" \
+#   -F "file=@./report.pptx"
+#
+# curl -X POST "http://localhost:8080/api/v1/files/upload?bizType=PROMO_VIDEO" \
+#   -F "file=@./promo.mp4"
+
+### 7. 新增被管系统（全字段录入）
+POST {{baseUrl}}/api/v1/systems
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "systemCode": "AI-AGENT-05",
+  "name": "智能运维诊断助手",
+  "status": "RUNNING",
+  "summary": "基于日志检索与知识图谱的自动化故障定位助手",
+  "description": "接入业务系统告警日志与历史工单库，自动分析根因并输出排障建议，供研发和运维人员日常使用。",
+  "promoVideoType": "LINK",
+  "promoVideoUrl": "https://intranet.aidept.local/videos/aiops-demo.mp4",
+  "pptFileIds": [],
+  "architectureFileIds": [],
+  "devOwner": "周明",
+  "devOwnerContact": "zhouming@aidept.local",
+  "opsOwner": "吴磊",
+  "opsOwnerContact": "wulei@aidept.local",
+  "accessUrl": "https://aiops.aidept.local",
+  "repoUrl": "https://git.aidept.local/ai-dept/aiops-assistant",
+  "deployments": [
+    {
+      "envName": "生产环境",
+      "serverIp": "10.20.51.10",
+      "serverPort": "8090",
+      "serverSpec": "16C 64G / 1xL40S / Ubuntu 22.04",
+      "deployPath": "/opt/aidept/aiops-assistant",
+      "startCommand": "docker compose up -d",
+      "deployNotes": "日志文件位于 /var/log/aiops/",
+      "sortOrder": 10
+    }
+  ]
+}
+
+### 8. 更新被管系统（将 {id} 替换为实际系统 ID）
+PUT {{baseUrl}}/api/v1/systems/5
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "systemCode": "AI-AGENT-05",
+  "name": "智能运维诊断助手 v1.2",
+  "status": "MAINTENANCE",
+  "summary": "升级日志聚类算法与告警联动能力",
+  "description": "新增 Kubernetes 事件采集与自动汇总能力，计划本周末完成灰度升级。",
+  "promoVideoType": "NONE",
+  "pptFileIds": [],
+  "architectureFileIds": [],
+  "devOwner": "周明",
+  "devOwnerContact": "zhouming@aidept.local",
+  "opsOwner": "吴磊",
+  "opsOwnerContact": "wulei@aidept.local",
+  "deployments": [
+    {
+      "envName": "生产环境",
+      "serverIp": "10.20.51.10",
+      "serverPort": "8090",
+      "serverSpec": "16C 64G / 1xL40S / Ubuntu 22.04",
+      "deployPath": "/opt/aidept/aiops-assistant",
+      "startCommand": "systemctl restart aiops-assistant",
+      "sortOrder": 10
+    }
+  ]
+}
+
+### 9. 附件在线预览与下载（支持视频 Range 请求）
+GET {{baseUrl}}/api/v1/files/1/preview
+Accept: */*
+
+### 10. 附件原文件名下载
+GET {{baseUrl}}/api/v1/files/2/download
+
+### 11. 删除被管系统（级联删除关联部署及本地磁盘附件）
+DELETE {{baseUrl}}/api/v1/systems/5
+
+### 12. 删除空分类
+DELETE {{baseUrl}}/api/v1/categories/5
