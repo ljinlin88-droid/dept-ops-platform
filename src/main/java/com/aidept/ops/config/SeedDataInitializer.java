@@ -14,11 +14,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -75,9 +77,7 @@ public class SeedDataInitializer implements ApplicationRunner {
                 llmCat, "AI-RAG-01", "企业级知识库问答平台", SystemStatus.RUNNING,
                 "聚合部门研发规范、项目文档与运维手册的多模型 RAG 问答工作台。",
                 "支持 PDF/Word/Markdown/Confluence 文档自动解析与语义切片，结合稠密向量与 BM25 混合召回及 Rerank 重排，提供来源引用高亮与多模型路由能力，服务人工智能事业部 180+ 研发与交付人员日常检索。",
-                PromoVideoType.LINK, "https://intranet.aidept.local/media/rag-platform-overview.mp4",
                 "陈思远", "chensiyuan@aidept.local", "林泽宇", "linzeyu@aidept.local",
-                "https://rag.aidept.local", "https://git.aidept.local/ai-dept/rag-hub",
                 List.of(
                         deployment("生产环境", "10.20.11.15", "8080, 9000", "32C 128G / 2xA100 80G / Ubuntu 22.04",
                                 "/opt/aidept/rag-hub", "docker compose -f docker-compose.prod.yml up -d",
@@ -87,18 +87,24 @@ public class SeedDataInitializer implements ApplicationRunner {
                                 "每日 03:00 自动同步脱敏测试文档库。", 20)
                 )
         );
+        attachClasspathVideo(rag, "seed-media/ai-rag-01.mp4", "企业级知识库问答平台-宣传演示视频.mp4");
         attachArchitectureSvg(rag, "企业级知识库问答平台-系统架构图.svg", "企业级知识库问答平台（AI-RAG-01）",
                 "Web 工作台 / 企微机器人", "API 网关 + 文档解析与切片服务", "Milvus 向量库 + ES 全文索引", "vLLM 推理集群 (2xA100)");
-        attachMinimalPptx(rag, "企业级知识库问答平台-季度汇报.pptx", "企业级知识库问答平台（AI-RAG-01）", "人工智能事业部 · 长期运维与项目交接汇报材料");
+        attachMultiSlidePptx(rag, "企业级知识库问答平台-季度业务汇报.pptx", List.of(
+                new SlideData("企业级知识库问答平台（AI-RAG-01）", "人工智能事业部 · 季度业务成果汇报\n核心定位：部门内部研发规范、项目文档与运维手册统一问答入口"),
+                new SlideData("核心指标与建设成果", "• 已接入部门文档 12,400+ 份，覆盖研发/测试/交付全链路\n• 混合检索 + Rerank 重排后 Top-3 命中率提升至 91.4%\n• 服务 180+ 内部技术人员，日均问答 1,600+ 次")
+        ));
+        attachMultiSlidePptx(rag, "企业级知识库问答平台-运维交接手册.pptx", List.of(
+                new SlideData("AI-RAG-01 架构与运维交接手册", "开发负责人：陈思远  |  运维负责人：林泽宇\n生产节点：10.20.11.15 (2xA100 80G)  |  测试节点：10.20.12.21"),
+                new SlideData("日常巡检与启停规范", "• 部署路径：/opt/aidept/rag-hub\n• 启动命令：docker compose -f docker-compose.prod.yml up -d\n• 依赖检查：Milvus 2.4 (10.20.11.18:19530) 与 Redis 7 健康状态")
+        ));
 
         // 2. Industrial Vision Inspection Platform
         ManagedSystem vision = createSystem(
                 cvCat, "AI-CV-02", "工业视觉质检推理平台", SystemStatus.RUNNING,
                 "产线实时缺陷检测、模型热更新与边缘节点统一调度平台。",
                 "接入 6 条产线高清工业相机视频流，基于 TensorRT 加速的缺陷检测与分割模型实现毫秒级异常告警与良率统计，支持边缘盒子版本灰度和误报样本自动回流。",
-                PromoVideoType.LINK, "https://intranet.aidept.local/media/vision-qc-demo.mp4",
                 "周佳宁", "zhoujianing@aidept.local", "王建国", "wangjianguo@aidept.local",
-                "https://vision-qc.aidept.local", "https://git.aidept.local/ai-dept/vision-qc",
                 List.of(
                         deployment("生产环境", "10.20.21.30", "8443, 1883", "32C 128G / 4xL40S / Rocky Linux 9",
                                 "/srv/vision-qc/current", "supervisorctl restart vision-qc:*",
@@ -108,36 +114,48 @@ public class SeedDataInitializer implements ApplicationRunner {
                                 "用于新版本 TensorRT 引擎精度回归验证。", 20)
                 )
         );
+        attachClasspathVideo(vision, "seed-media/ai-cv-02.mp4", "工业视觉质检推理平台-产线演示视频.mp4");
         attachArchitectureSvg(vision, "工业视觉质检平台-部署架构图.svg", "工业视觉质检推理平台（AI-CV-02）",
                 "工业相机 RTSP / MQTT 边缘盒子", "流媒体接入与预处理集群", "TensorRT GPU 推理引擎 (4xL40S)", "质检看板 + 样本回流存储");
-        attachMinimalPptx(vision, "工业视觉质检平台-项目验收汇报.pptx", "工业视觉质检推理平台（AI-CV-02）", "产线部署拓扑、SLA 指标与运维交接说明");
+        attachMultiSlidePptx(vision, "工业视觉质检平台-项目验收汇报.pptx", List.of(
+                new SlideData("工业视觉质检推理平台（AI-CV-02）", "人工智能事业部 · 项目验收与产线落地汇报\n覆盖 6 条产线毫秒级实时缺陷检测与良率看板"),
+                new SlideData("性能基准与业务价值", "• 单帧推理时延 < 18ms（TensorRT FP16 4xL40S 加速）\n• 漏检率 < 0.2%，支持边缘工控机断网本地缓存续传\n• 误报样本自动回流训练集，周度闭环迭代")
+        ));
+        attachMultiSlidePptx(vision, "工业视觉质检平台-部署运维指南.pptx", List.of(
+                new SlideData("AI-CV-02 部署拓扑与交接文档", "开发负责人：周佳宁  |  运维负责人：王建国\n生产集群：10.20.21.30 (8443 / 1883)  |  预发：10.20.22.31"),
+                new SlideData("权重更新与应急重启流程", "• 部署路径：/srv/vision-qc/current\n• 重启命令：supervisorctl restart vision-qc:*\n• 模型目录：/data/models/vision（热更新前须先在预发环境回归）")
+        ));
 
         // 3. AI Training Data Governance Platform
         ManagedSystem dataPlatform = createSystem(
                 dataCat, "AI-DATA-03", "AI 训练数据标注与治理平台", SystemStatus.MAINTENANCE,
                 "支持文本、图像、语音多模态数据清洗、协同标注与版本快照管理。",
                 "提供任务分派、多人交叉质检、AI 辅助预标注及数据集血缘追踪能力，统一产出 Parquet/JSONL 训练语料包并与训练集群对象存储对接。当前正在进行存储扩容维护。",
-                PromoVideoType.NONE, null,
                 "赵文博", "zhaowenbo@aidept.local", "孙晓峰", "sunxiaofeng@aidept.local",
-                "https://dataset.aidept.local", "https://git.aidept.local/ai-dept/data-studio",
                 List.of(
                         deployment("生产环境", "10.20.31.40", "8088", "24C 96G / 4TB NVMe / Ubuntu 22.04",
                                 "/opt/data-studio/app", "nohup java -Xms4g -Xmx8g -jar data-studio.jar > /var/log/data-studio.log 2>&1 &",
                                 "每周日 02:00 定时备份元数据至 10.20.31.99:/backup/data-studio。", 10)
                 )
         );
+        attachClasspathVideo(dataPlatform, "seed-media/ai-data-03.mp4", "AI训练数据标注与治理平台-功能宣介视频.mp4");
         attachArchitectureSvg(dataPlatform, "AI数据治理平台-数据流架构图.svg", "AI 训练数据标注与治理平台（AI-DATA-03）",
                 "协同标注工作台 / 质检端", "任务编排与预标注调度服务", "PostgreSQL 元数据 + Ceph 对象存储", "训练集群语料导出通道");
-        attachMinimalPptx(dataPlatform, "AI数据治理平台-架构与运维手册.pptx", "AI 训练数据标注与治理平台（AI-DATA-03）", "多模态标注流程与存储扩容规划");
+        attachMultiSlidePptx(dataPlatform, "AI数据治理平台-年度规划汇报.pptx", List.of(
+                new SlideData("AI 训练数据标注与治理平台（AI-DATA-03）", "人工智能事业部 · 多模态数据资产治理汇报\n统一文本、图像、语音标注、质检与版本血缘管理"),
+                new SlideData("数据治理能力与扩容计划", "• 已沉淀高质量版本化数据集 480+ 份，支持一键导出 Parquet/JSONL\n• AI 预标注辅助使人工标注人效提升约 2.6 倍\n• 本期维护窗口完成 Ceph 对象存储扩容至 120TB")
+        ));
+        attachMultiSlidePptx(dataPlatform, "AI数据治理平台-运维备份手册.pptx", List.of(
+                new SlideData("AI-DATA-03 运维与备份交接手册", "开发负责人：赵文博  |  运维负责人：孙晓峰\n生产节点：10.20.31.40:8088 (24C 96G / 4TB NVMe)"),
+                new SlideData("服务启停与定期备份策略", "• 部署路径：/opt/data-studio/app\n• 启动命令：nohup java -Xms4g -Xmx8g -jar data-studio.jar > /var/log/data-studio.log 2>&1 &\n• 定时备份：每周日 02:00 同步元数据至 10.20.31.99:/backup/data-studio")
+        ));
 
         // 4. Model Gateway & Evaluation Hub
         ManagedSystem gateway = createSystem(
                 toolCat, "AI-GW-04", "模型服务网关与评测中心", SystemStatus.RUNNING,
                 "统一聚合内网开源与商用大模型 API，提供配额限流、审计与自动化评测。",
                 "兼容 OpenAI API 协议，统一纳管部门内部部署的 Qwen、DeepSeek 及视觉模型实例，提供 Token 计量、故障自动熔断降级、Prompt 回归评测集定时跑批与指标对比报告。",
-                PromoVideoType.LINK, "https://intranet.aidept.local/media/model-gateway-walkthrough.mp4",
                 "刘欣然", "liuxinran@aidept.local", "林泽宇", "linzeyu@aidept.local",
-                "https://llm-gw.aidept.local", "https://git.aidept.local/ai-dept/model-gateway",
                 List.of(
                         deployment("生产环境", "10.20.41.10", "8000, 8001", "16C 32G / 200G SSD / Ubuntu 22.04",
                                 "/opt/model-gateway", "systemctl start model-gateway.service",
@@ -147,11 +165,19 @@ public class SeedDataInitializer implements ApplicationRunner {
                                 "联调新接入模型适配器专用环境。", 20)
                 )
         );
+        attachClasspathVideo(gateway, "seed-media/ai-gw-04.mp4", "模型服务网关与评测中心-平台演示视频.mp4");
         attachArchitectureSvg(gateway, "模型服务网关-高可用架构图.svg", "模型服务网关与评测中心（AI-GW-04）",
                 "业务应用 / 智能体客户端", "统一 API 网关 (鉴权/限流/熔断)", "多模型路由池 (Qwen / DeepSeek / VL)", "Token 审计 + 自动化评测引擎");
-        attachMinimalPptx(gateway, "模型服务网关与评测中心-宣讲PPT.pptx", "模型服务网关与评测中心（AI-GW-04）", "统一模型接入标准、路由策略与日常排障指南");
+        attachMultiSlidePptx(gateway, "模型服务网关与评测中心-架构宣讲PPT.pptx", List.of(
+                new SlideData("模型服务网关与评测中心（AI-GW-04）", "人工智能事业部 · 统一大模型接入与评测基础设施宣讲\n一套 OpenAI 兼容协议接入全事业部模型资产"),
+                new SlideData("网关路由与评测体系", "• 统一纳管 14 个内网开源与多模态推理实例，支持权重灰度与熔断切换\n• 细粒度项目级 Token 配额与成本分摊审计\n• 内置 8 套部门评测基准集，新模型上线前自动生成回归对比报告")
+        ));
+        attachMultiSlidePptx(gateway, "模型服务网关与评测中心-故障排障手册.pptx", List.of(
+                new SlideData("AI-GW-04 日常运维与故障排障手册", "开发负责人：刘欣然  |  运维负责人：林泽宇\n生产：10.20.41.10 (8000/8001)  |  开发：10.20.42.10 (8000)"),
+                new SlideData("高频排障与续期清单", "• 启动方式：systemctl start model-gateway.service（路径 /opt/model-gateway）\n• 下游推理超时自动熔断阈值 30s，可在管理后台 8001 实时摘除异常节点\n• 每年 10 月需续期内网 Nginx 反向代理证书")
+        ));
 
-        log.info("Demo seed data initialized: 4 categories, 4 managed systems.");
+        log.info("Demo seed data initialized: 4 categories, 4 managed systems (each with 1 MP4 video, 2 PPTX, 1 SVG architecture diagram).");
     }
 
     private SystemCategory createCategory(String name, String code, String description, int sortOrder) {
@@ -169,14 +195,10 @@ public class SeedDataInitializer implements ApplicationRunner {
                                        SystemStatus status,
                                        String summary,
                                        String description,
-                                       PromoVideoType videoType,
-                                       String videoUrl,
                                        String devOwner,
                                        String devContact,
                                        String opsOwner,
                                        String opsContact,
-                                       String accessUrl,
-                                       String repoUrl,
                                        List<ServerDeployment> deployments) {
         ManagedSystem sys = new ManagedSystem();
         sys.setCategory(category);
@@ -185,14 +207,14 @@ public class SeedDataInitializer implements ApplicationRunner {
         sys.setStatus(status);
         sys.setSummary(summary);
         sys.setDescription(description);
-        sys.setPromoVideoType(videoType);
-        sys.setPromoVideoUrl(videoUrl);
+        sys.setPromoVideoType(PromoVideoType.UPLOAD);
+        sys.setPromoVideoUrl(null);
         sys.setDevOwner(devOwner);
         sys.setDevOwnerContact(devContact);
         sys.setOpsOwner(opsOwner);
         sys.setOpsOwnerContact(opsContact);
-        sys.setAccessUrl(accessUrl);
-        sys.setRepoUrl(repoUrl);
+        sys.setAccessUrl(null);
+        sys.setRepoUrl(null);
         for (ServerDeployment d : deployments) {
             sys.addDeployment(d);
         }
@@ -217,6 +239,16 @@ public class SeedDataInitializer implements ApplicationRunner {
         d.setDeployNotes(notes);
         d.setSortOrder(sortOrder);
         return d;
+    }
+
+    private void attachClasspathVideo(ManagedSystem system, String resourcePath, String originalFilename) {
+        ClassPathResource resource = new ClassPathResource(resourcePath);
+        try (InputStream in = resource.getInputStream()) {
+            byte[] bytes = in.readAllBytes();
+            fileStorageService.storeBytes(bytes, originalFilename, "video/mp4", AttachmentBizType.PROMO_VIDEO, system);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to load bundled seed video: " + resourcePath, ex);
+        }
     }
 
     private void attachArchitectureSvg(ManagedSystem system,
@@ -268,8 +300,8 @@ public class SeedDataInitializer implements ApplicationRunner {
         );
     }
 
-    private void attachMinimalPptx(ManagedSystem system, String filename, String title, String subtitle) {
-        byte[] pptxBytes = buildValidPptx(title, subtitle);
+    private void attachMultiSlidePptx(ManagedSystem system, String filename, List<SlideData> slides) {
+        byte[] pptxBytes = buildValidMultiSlidePptx(slides);
         fileStorageService.storeBytes(
                 pptxBytes,
                 filename,
@@ -279,69 +311,96 @@ public class SeedDataInitializer implements ApplicationRunner {
         );
     }
 
-    private byte[] buildValidPptx(String title, String subtitle) {
+    private byte[] buildValidMultiSlidePptx(List<SlideData> slides) {
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
              ZipOutputStream zos = new ZipOutputStream(baos, StandardCharsets.UTF_8)) {
 
-            writeEntry(zos, "[Content_Types].xml", """
+            StringBuilder contentTypes = new StringBuilder("""
                     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                     <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
                       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
                       <Default Extension="xml" ContentType="application/xml"/>
                       <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
-                      <Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>
-                    </Types>
+                    """);
+            StringBuilder sldIdLst = new StringBuilder();
+            StringBuilder presRels = new StringBuilder("""
+                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
                     """);
 
+            for (int i = 0; i < slides.size(); i++) {
+                int idx = i + 1;
+                contentTypes.append("  <Override PartName=\"/ppt/slides/slide")
+                        .append(idx)
+                        .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>\n");
+                sldIdLst.append("    <p:sldId id=\"").append(255 + idx).append("\" r:id=\"rId").append(idx).append("\"/>\n");
+                presRels.append("  <Relationship Id=\"rId").append(idx)
+                        .append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide")
+                        .append(idx).append(".xml\"/>\n");
+            }
+            contentTypes.append("</Types>");
+            presRels.append("</Relationships>");
+
+            writeEntry(zos, "[Content_Types].xml", contentTypes.toString());
             writeEntry(zos, "_rels/.rels", """
                     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                     <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
                       <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
                     </Relationships>
                     """);
-
             writeEntry(zos, "ppt/presentation.xml", """
                     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                     <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                                     xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
                                     xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
                       <p:sldIdLst>
-                        <p:sldId id="256" r:id="rId1"/>
-                      </p:sldIdLst>
+                    %s  </p:sldIdLst>
                       <p:sldSz cx="9144000" cy="5143500" type="screen16x9"/>
                       <p:notesSz cx="6858000" cy="9144000"/>
                     </p:presentation>
-                    """);
+                    """.formatted(sldIdLst.toString()));
+            writeEntry(zos, "ppt/_rels/presentation.xml.rels", presRels.toString());
 
-            writeEntry(zos, "ppt/_rels/presentation.xml.rels", """
-                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-                      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
-                    </Relationships>
-                    """);
-
-            writeEntry(zos, "ppt/slides/slide1.xml", """
-                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                    <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-                           xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
-                      <p:cSld>
-                        <p:spTree>
-                          <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
-                          <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-                          <p:sp>
-                            <p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
-                            <p:spPr><a:xfrm><a:off x="685800" y="1371600"/><a:ext cx="7772400" cy="1143000"/></a:xfrm></p:spPr>
-                            <p:txBody>
-                              <a:bodyPr/>
-                              <a:lstStyle/>
-                              <a:p><a:r><a:rPr lang="zh-CN" sz="3200" b="1"/><a:t>%s</a:t></a:r></a:p>
-                              <a:p><a:r><a:rPr lang="zh-CN" sz="1800"/><a:t>%s</a:t></a:r></a:p>
-                            </p:txBody>
-                          </p:sp>
-                        </p:spTree>
-                      </p:cSld>
-                    </p:sld>
-                    """.formatted(escapeXml(title), escapeXml(subtitle)));
+            for (int i = 0; i < slides.size(); i++) {
+                SlideData slide = slides.get(i);
+                StringBuilder bodyParagraphs = new StringBuilder();
+                for (String line : slide.body().split("\n")) {
+                    bodyParagraphs.append("<a:p><a:r><a:rPr lang=\"zh-CN\" sz=\"1800\"/><a:t>")
+                            .append(escapeXml(line))
+                            .append("</a:t></a:r></a:p>\n");
+                }
+                String slideXml = """
+                        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                        <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                               xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+                          <p:cSld>
+                            <p:spTree>
+                              <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+                              <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+                              <p:sp>
+                                <p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+                                <p:spPr><a:xfrm><a:off x="571500" y="548640"/><a:ext cx="8001000" cy="822960"/></a:xfrm></p:spPr>
+                                <p:txBody>
+                                  <a:bodyPr/>
+                                  <a:lstStyle/>
+                                  <a:p><a:r><a:rPr lang="zh-CN" sz="2800" b="1"/><a:t>%s</a:t></a:r></a:p>
+                                </p:txBody>
+                              </p:sp>
+                              <p:sp>
+                                <p:nvSpPr><p:cNvPr id="3" name="Body"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+                                <p:spPr><a:xfrm><a:off x="571500" y="1554480"/><a:ext cx="8001000" cy="2926080"/></a:xfrm></p:spPr>
+                                <p:txBody>
+                                  <a:bodyPr wrap="square"/>
+                                  <a:lstStyle/>
+                                  %s
+                                </p:txBody>
+                              </p:sp>
+                            </p:spTree>
+                          </p:cSld>
+                        </p:sld>
+                        """.formatted(escapeXml(slide.title()), bodyParagraphs.toString());
+                writeEntry(zos, "ppt/slides/slide" + (i + 1) + ".xml", slideXml);
+            }
 
             zos.finish();
             return baos.toByteArray();
@@ -361,5 +420,8 @@ public class SeedDataInitializer implements ApplicationRunner {
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;");
+    }
+
+    private record SlideData(String title, String body) {
     }
 }

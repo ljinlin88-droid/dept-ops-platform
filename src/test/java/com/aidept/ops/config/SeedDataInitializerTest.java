@@ -1,6 +1,7 @@
 package com.aidept.ops.config;
 
 import com.aidept.ops.common.AttachmentBizType;
+import com.aidept.ops.common.PromoVideoType;
 import com.aidept.ops.entity.ManagedSystem;
 import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.repository.ManagedSystemRepository;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -47,7 +49,7 @@ class SeedDataInitializerTest {
     }
 
     @Test
-    void testSeedPopulatesDemoDataAndIsIdempotent() {
+    void testSeedPopulatesDemoDataWithVideoTwoPptsAndNoDeadLinks() throws Exception {
         seedDataInitializer.seedIfEmpty();
 
         assertThat(categoryRepository.count()).isEqualTo(4);
@@ -55,9 +57,36 @@ class SeedDataInitializerTest {
 
         List<ManagedSystem> systems = systemRepository.findAll();
         for (ManagedSystem sys : systems) {
+            assertThat(sys.getPromoVideoType()).isEqualTo(PromoVideoType.UPLOAD);
+            assertThat(sys.getPromoVideoUrl()).isNull();
+            assertThat(sys.getAccessUrl()).isNull();
+            assertThat(sys.getRepoUrl()).isNull();
+
             List<SystemAttachment> atts = attachmentRepository.findBySystemIdOrderByCreatedAtAscIdAsc(sys.getId());
-            assertThat(atts).anyMatch(a -> a.getBizType() == AttachmentBizType.ARCHITECTURE);
-            assertThat(atts).anyMatch(a -> a.getBizType() == AttachmentBizType.PPT);
+            List<SystemAttachment> videos = atts.stream()
+                    .filter(a -> a.getBizType() == AttachmentBizType.PROMO_VIDEO).toList();
+            List<SystemAttachment> ppts = atts.stream()
+                    .filter(a -> a.getBizType() == AttachmentBizType.PPT).toList();
+            List<SystemAttachment> archs = atts.stream()
+                    .filter(a -> a.getBizType() == AttachmentBizType.ARCHITECTURE).toList();
+
+            assertThat(videos).hasSize(1);
+            assertThat(ppts).hasSize(2);
+            assertThat(archs).hasSizeGreaterThanOrEqualTo(1);
+
+            // Verify MP4 container signature ("ftyp" at offset 4)
+            byte[] videoBytes = Files.readAllBytes(fileStorageService.resolveFilePath(videos.get(0)));
+            assertThat(videoBytes.length).isGreaterThan(1024);
+            assertThat(new String(videoBytes, 4, 4, StandardCharsets.US_ASCII)).isEqualTo("ftyp");
+
+            // Verify both PPTX files are valid ZIP archives ("PK")
+            for (SystemAttachment ppt : ppts) {
+                byte[] pptBytes = Files.readAllBytes(fileStorageService.resolveFilePath(ppt));
+                assertThat(pptBytes.length).isGreaterThan(200);
+                assertThat(pptBytes[0]).isEqualTo((byte) 'P');
+                assertThat(pptBytes[1]).isEqualTo((byte) 'K');
+            }
+
             for (SystemAttachment att : atts) {
                 Path file = fileStorageService.resolveFilePath(att);
                 assertThat(Files.exists(file)).isTrue();
