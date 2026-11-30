@@ -1,5 +1,6 @@
-# Build outputs
+# Build & release outputs
 target/
+release/
 *.jar
 !/.mvn/wrapper/maven-wrapper.jar
 
