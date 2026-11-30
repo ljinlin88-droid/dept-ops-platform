@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中文 API 接口文档与调试台 · 部门运维系统管理平台</title>
+  <link rel="stylesheet" href="/css/app.css" />
+  <link rel="stylesheet" href="/css/api-docs.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <button id="btnToggleApiSidebar" class="icon-btn mobile-only" type="button" aria-label="切换接口导航">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">中文 API 接口文档与调试台</span>
+          <span id="apiVersionBadge" class="brand-sub">v1.0.0</span>
+        </div>
+      </div>
+
+      <div class="topbar-search">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="apiSearchInput" type="search" placeholder="搜索接口路径、中文功能说明或数据模型..." autocomplete="off" />
+      </div>
+
+      <div class="topbar-actions">
+        <a class="btn btn-ghost btn-sm" href="/v3/api-docs" target="_blank" rel="noopener">OpenAPI JSON</a>
+        <a class="btn btn-ghost btn-sm" href="/swagger-ui.html" target="_blank" rel="noopener">原版 Swagger</a>
+        <a class="btn btn-primary btn-sm" href="/">← 返回管理平台</a>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside id="apiSidebar" class="sidebar api-sidebar" aria-label="接口目录导航">
+        <div class="sidebar-header">
+          <span class="sidebar-title">接口目录</span>
+          <span id="endpointTotalBadge" class="cat-nav-count">0</span>
+        </div>
+        <nav id="apiNavTree" class="api-nav-tree"></nav>
+      </aside>
+      <div id="apiSidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+      <main id="apiMainPane" class="main-pane api-main-pane">
+        <div id="apiLoading" class="dossier-section">
+          <p class="muted-note">正在加载接口规范...</p>
+        </div>
+        <div id="apiContent" class="hidden"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/api-docs.js"></script>
+</body>
+</html>

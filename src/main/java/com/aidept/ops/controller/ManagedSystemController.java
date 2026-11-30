@@ -47,7 +47,8 @@ public class ManagedSystemController {
 
     @Operation(summary = "获取单个被管系统的完整运维档案")
     @GetMapping("/{id}")
-    public ApiResponse<ManagedSystemDetailResponse> detail(@PathVariable Long id) {
+    public ApiResponse<ManagedSystemDetailResponse> detail(
+            @Parameter(description = "被管系统ID", example = "1") @PathVariable Long id) {
         return ApiResponse.ok(managedSystemService.getSystemDetail(id));
     }
 
@@ -63,7 +64,7 @@ public class ManagedSystemController {
     @Operation(summary = "更新指定被管系统的全部信息与附件绑定")
     @PutMapping("/{id}")
     public ApiResponse<ManagedSystemDetailResponse> update(
-            @PathVariable Long id,
+            @Parameter(description = "被管系统ID", example = "1") @PathVariable Long id,
             @Valid @RequestBody ManagedSystemRequest request
     ) {
         return ApiResponse.ok(managedSystemService.updateSystem(id, request));
@@ -71,7 +72,8 @@ public class ManagedSystemController {
 
     @Operation(summary = "删除指定被管系统及关联部署与附件文件")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    public ApiResponse<Void> delete(
+            @Parameter(description = "被管系统ID", example = "1") @PathVariable Long id) {
         managedSystemService.deleteSystem(id);
         return ApiResponse.ok();
     }

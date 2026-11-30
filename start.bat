@@ -23,8 +23,9 @@ if "%JAVA_BIN%"=="" (
 
 echo ================================================================
 echo   部门运维系统管理平台（人工智能事业部 · T-13）
-echo   Web 界面: http://localhost:%SERVER_PORT%
-echo   API 文档: http://localhost:%SERVER_PORT%/swagger-ui.html
+echo   Web 界面:    http://localhost:%SERVER_PORT%
+echo   中文 API文档: http://localhost:%SERVER_PORT%/api-docs.html
+echo   原版 Swagger: http://localhost:%SERVER_PORT%/swagger-ui.html
 echo ================================================================
 
 if exist "%JAR_PATH%" (

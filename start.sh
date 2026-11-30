@@ -31,8 +31,9 @@ JAR_PATH="$SCRIPT_DIR/target/ops-platform-1.0.0.jar"
 echo "================================================================"
 echo "  部门运维系统管理平台（人工智能事业部 · T-13）"
 echo "  Java: $("$JAVA_BIN" -version 2>&1 | head -n 1)"
-echo "  Web 界面: http://localhost:${PORT}"
-echo "  API 文档: http://localhost:${PORT}/swagger-ui.html"
+echo "  Web 界面:    http://localhost:${PORT}"
+echo "  中文 API文档: http://localhost:${PORT}/api-docs.html"
+echo "  原版 Swagger: http://localhost:${PORT}/swagger-ui.html"
 echo "================================================================"
 
 # 2. Prefer pre-built Fat JAR (works 100% offline with JDK 17 only)

@@ -33,7 +33,8 @@ start.bat
 
 启动完成后打开浏览器访问：
 - **平台主页**：`http://localhost:8080`
-- **Swagger 接口文档**：`http://localhost:8080/swagger-ui.html`
+- **中文 API 文档与调试台**：`http://localhost:8080/api-docs.html`
+- **原版 Swagger UI**：`http://localhost:8080/swagger-ui.html`
 
 > 详细部署、打包、环境变量与切换 MySQL 8 说明见 [docs/部署与运行说明.md](docs/部署与运行说明.md)。
 

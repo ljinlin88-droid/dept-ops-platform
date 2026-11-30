@@ -6,6 +6,7 @@ import com.aidept.ops.dto.AttachmentResponse;
 import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.service.FileStorageService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.FileSystemResource;
@@ -52,8 +53,8 @@ public class FileController {
     @Operation(summary = "上传附件（宣传视频 / 汇报PPT / 架构图）")
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<AttachmentResponse>> upload(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("bizType") AttachmentBizType bizType
+            @Parameter(description = "待上传的本地文件") @RequestParam("file") MultipartFile file,
+            @Parameter(description = "附件类型：PROMO_VIDEO(宣传视频) / PPT(汇报PPT) / ARCHITECTURE(架构图)") @RequestParam("bizType") AttachmentBizType bizType
     ) {
         AttachmentResponse response = fileStorageService.upload(file, bizType);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
@@ -61,8 +62,9 @@ public class FileController {
 
     @Operation(summary = "在线预览或流式播放附件（支持视频 HTTP Range 拖拽）")
     @GetMapping("/{id}/preview")
-    public ResponseEntity<Resource> preview(@PathVariable Long id,
-                                            @RequestHeader HttpHeaders requestHeaders) throws IOException {
+    public ResponseEntity<Resource> preview(
+            @Parameter(description = "附件ID", example = "1") @PathVariable Long id,
+            @Parameter(hidden = true) @RequestHeader HttpHeaders requestHeaders) throws IOException {
         SystemAttachment attachment = fileStorageService.getAttachment(id);
         Path filePath = fileStorageService.resolveFilePath(attachment);
         long contentLength = Files.size(filePath);
@@ -114,7 +116,8 @@ public class FileController {
 
     @Operation(summary = "下载原始附件（保留中文原文件名）")
     @GetMapping("/{id}/download")
-    public ResponseEntity<Resource> download(@PathVariable Long id) throws IOException {
+    public ResponseEntity<Resource> download(
+            @Parameter(description = "附件ID", example = "1") @PathVariable Long id) throws IOException {
         SystemAttachment attachment = fileStorageService.getAttachment(id);
         Path filePath = fileStorageService.resolveFilePath(attachment);
         Resource resource = new FileSystemResource(filePath);
@@ -130,9 +133,10 @@ public class FileController {
                 .body(resource);
     }
 
-    @Operation(summary = "删除指定附件及本地存储文件")
+    @Operation(summary = "删除指定未绑定的临时附件及本地存储文件")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    public ApiResponse<Void> delete(
+            @Parameter(description = "附件ID", example = "1") @PathVariable Long id) {
         fileStorageService.deleteAttachment(id);
         return ApiResponse.ok();
     }

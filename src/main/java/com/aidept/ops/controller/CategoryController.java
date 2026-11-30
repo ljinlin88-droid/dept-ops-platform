@@ -5,6 +5,7 @@ import com.aidept.ops.dto.CategoryRequest;
 import com.aidept.ops.dto.CategoryResponse;
 import com.aidept.ops.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -39,14 +40,16 @@ public class CategoryController {
 
     @Operation(summary = "修改系统分类")
     @PutMapping("/{id}")
-    public ApiResponse<CategoryResponse> update(@PathVariable Long id,
-                                                @Valid @RequestBody CategoryRequest request) {
+    public ApiResponse<CategoryResponse> update(
+            @Parameter(description = "系统分类ID", example = "1") @PathVariable Long id,
+            @Valid @RequestBody CategoryRequest request) {
         return ApiResponse.ok(service.updateCategory(id, request));
     }
 
     @Operation(summary = "删除系统分类（存在关联系统时拒绝删除）")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    public ApiResponse<Void> delete(
+            @Parameter(description = "系统分类ID", example = "1") @PathVariable Long id) {
         service.deleteCategory(id);
         return ApiResponse.ok();
     }
