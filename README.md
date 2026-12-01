@@ -49,6 +49,7 @@ start.bat
 | 序号 | 任务书交付项 | 对应位置 |
 | :---: | :--- | :--- |
 | 1 | 可运行的后端服务代码（Java 17 + Spring Boot） | `src/main/java/com/aidept/ops/**`、`pom.xml`、`./mvnw`、`start.sh` / `start.bat` |
-| 2 | 前端访问界面与 API 测试示例 | Web 界面 `http://localhost:8080`（`src/main/resources/static/`）、Swagger UI `/swagger-ui.html`、[docs/api-examples.http](docs/api-examples.http) |
+| 2 | 前端访问界面与 API 测试示例 | Web 界面 `http://localhost:8080`、中文 API 调试台 `/api-docs.html`、[docs/系统访问地址与API测试说明.md](docs/系统访问地址与API测试说明.md)、[docs/api-examples.http](docs/api-examples.http) |
 | 3 | 系统部署和运行说明文档 | [docs/部署与运行说明.md](docs/部署与运行说明.md) |
 | 4 | 数据库设计说明（含 ER 图与表结构清单） | [docs/数据库设计说明.md](docs/数据库设计说明.md) & [docs/sql/schema-mysql.sql](docs/sql/schema-mysql.sql) |
+| 5 | 项目完成情况与功能总结（含 Boss 权限系统） | [docs/项目完成情况与交付总结.md](docs/项目完成情况与交付总结.md) |
