@@ -541,7 +541,7 @@ a:hover {
 
 .sys-cell-meta {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   color: var(--ink-secondary);
   font-size: 12px;
@@ -555,6 +555,19 @@ a:hover {
   background: var(--bg-subtle);
   color: var(--ink-secondary);
   border: 1px solid var(--border-hairline);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.force-pwd-notice {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .cat-badge {

@@ -15,7 +15,7 @@ spring:
   application:
     name: ops-platform
   datasource:
-    url: ${DB_URL:jdbc:h2:file:./data/ops_platform;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE}
+    url: ${DB_URL:jdbc:h2:file:./data/ops_platform;MODE=MySQL;DATABASE_TO_LOWER=TRUE}
     driver-class-name: org.h2.Driver
     username: ${DB_USERNAME:sa}
     password: ${DB_PASSWORD:}
@@ -56,6 +56,12 @@ app:
     max-file-size-bytes: ${OPS_MAX_FILE_SIZE_BYTES:209715200}
   seed:
     enabled: ${OPS_SEED_ENABLED:true}
+  docs:
+    enabled: ${OPS_DOCS_ENABLED:true}
+  security:
+    init-boss-password: ${OPS_INIT_BOSS_PASSWORD:}
+    init-admin-password: ${OPS_INIT_ADMIN_PASSWORD:}
+    init-staff-password: ${OPS_INIT_STAFF_PASSWORD:}
 
 logging:
   level:

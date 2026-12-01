@@ -19,6 +19,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -94,6 +95,10 @@ public class ManagedSystem {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
@@ -104,6 +109,9 @@ public class ManagedSystem {
         }
         if (this.promoVideoType == null) {
             this.promoVideoType = PromoVideoType.NONE;
+        }
+        if (this.version == null) {
+            this.version = 0L;
         }
     }
 
@@ -266,5 +274,13 @@ public class ManagedSystem {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getVersion() {
+        return version == null ? 0L : version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version == null ? 0L : version;
     }
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>部门运维系统管理平台 · 人工智能事业部</title>
-  <link rel="stylesheet" href="/css/app.css?v=20261201" />
+  <link rel="stylesheet" href="/css/app.css?v=20261202" />
 </head>
 <body>
   <div id="appShell" class="app-shell hidden">
@@ -350,21 +350,23 @@
       </div>
       <form id="pwdForm" novalidate>
         <div class="modal-body">
+          <div id="pwdForceNotice" class="force-pwd-notice hidden">首次登录或密码已被管理员重置，请先修改密码后再继续使用平台功能。</div>
           <div id="pwdErrorBanner" class="error-banner hidden"></div>
           <div class="field">
             <label for="oldPwdInput">原密码 <span class="req">*</span></label>
-            <input id="oldPwdInput" type="password" required placeholder="输入当前密码" />
+            <input id="oldPwdInput" type="password" autocomplete="current-password" required placeholder="输入当前密码" />
           </div>
           <div class="field">
             <label for="newPwdInput">新密码（至少 6 位） <span class="req">*</span></label>
-            <input id="newPwdInput" type="password" required placeholder="输入新密码" />
+            <input id="newPwdInput" type="password" autocomplete="new-password" required placeholder="输入新密码" />
           </div>
           <div class="field" style="margin-bottom:0;">
             <label for="confirmPwdInput">确认新密码 <span class="req">*</span></label>
-            <input id="confirmPwdInput" type="password" required placeholder="再次输入新密码" />
+            <input id="confirmPwdInput" type="password" autocomplete="new-password" required placeholder="再次输入新密码" />
           </div>
         </div>
         <div class="modal-footer">
+          <button id="btnForceLogout" class="btn btn-secondary hidden" type="button">退出账号</button>
           <button id="btnCancelPwdModal" class="btn btn-secondary" type="button">取消</button>
           <button id="btnSubmitPwd" class="btn btn-primary" type="submit">确认修改</button>
         </div>
@@ -412,6 +414,6 @@
   <!-- Toast Stack -->
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="/js/app.js?v=20261201"></script>
+  <script type="module" src="/js/app.js?v=20261202"></script>
 </body>
 </html>

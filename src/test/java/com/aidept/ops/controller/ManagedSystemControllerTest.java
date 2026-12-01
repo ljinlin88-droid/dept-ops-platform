@@ -331,6 +331,131 @@ class ManagedSystemControllerTest {
                 .andExpect(jsonPath("$.code").value(409));
     }
 
+    @Test
+    void testOptimisticLockConflictReturns409AndProtectsConcurrentAttachments() throws Exception {
+        long arch1Id = uploadFile("arch1.svg", "image/svg+xml", "<svg id='1'/>", "ARCHITECTURE");
+
+        String createPayload = """
+                {
+                  "categoryId": %d,
+                  "name": "并发编辑测试系统",
+                  "description": "初始描述",
+                  "promoVideoType": "NONE",
+                  "architectureFileIds": [%d],
+                  "devOwner": "开发A",
+                  "opsOwner": "运维A",
+                  "deployments": []
+                }
+                """.formatted(category.getId(), arch1Id);
+
+        MvcResult createRes = mockMvc.perform(post("/api/v1/systems").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.version").value(0))
+                .andReturn();
+        long sysId = objectMapper.readTree(createRes.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        // Editor A adds arch2 using version 0 -> succeeds and bumps version to 1
+        long arch2Id = uploadFile("arch2.svg", "image/svg+xml", "<svg id='2'/>", "ARCHITECTURE");
+        Path arch2Path = resolvePath(arch2Id);
+        String updateByA = """
+                {
+                  "categoryId": %d,
+                  "name": "并发编辑测试系统-A修改",
+                  "description": "A上传了新架构图",
+                  "promoVideoType": "NONE",
+                  "architectureFileIds": [%d, %d],
+                  "devOwner": "开发A",
+                  "opsOwner": "运维A",
+                  "deployments": [],
+                  "version": 0
+                }
+                """.formatted(category.getId(), arch1Id, arch2Id);
+
+        mockMvc.perform(put("/api/v1/systems/" + sysId).session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateByA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value(1))
+                .andExpect(jsonPath("$.data.architectureFiles.length()").value(2));
+
+        // Editor B saves with stale version 0 (missing arch2) -> 409 Conflict; arch2 must NOT be deleted!
+        String staleUpdateByB = """
+                {
+                  "categoryId": %d,
+                  "name": "并发编辑测试系统-B旧版本覆盖",
+                  "description": "B试图覆盖",
+                  "promoVideoType": "NONE",
+                  "architectureFileIds": [%d],
+                  "devOwner": "开发A",
+                  "opsOwner": "运维A",
+                  "deployments": [],
+                  "version": 0
+                }
+                """.formatted(category.getId(), arch1Id);
+
+        mockMvc.perform(put("/api/v1/systems/" + sysId).session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(staleUpdateByB))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409))
+                .andExpect(jsonPath("$.message").value("内容已被他人修改，请刷新后再改"));
+
+        assertThat(Files.exists(arch2Path)).isTrue();
+        mockMvc.perform(get("/api/v1/systems/" + sysId).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.architectureFiles.length()").value(2));
+    }
+
+    @Test
+    void testOversizedDescriptionAndDeployNotesRejectedWith400() throws Exception {
+        String tooLongDesc = "述".repeat(20001);
+        String badDescPayload = """
+                {
+                  "categoryId": %d,
+                  "name": "超长描述测试",
+                  "description": "%s",
+                  "promoVideoType": "NONE",
+                  "devOwner": "开发A",
+                  "opsOwner": "运维A",
+                  "deployments": []
+                }
+                """.formatted(category.getId(), tooLongDesc);
+
+        mockMvc.perform(post("/api/v1/systems").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(badDescPayload))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        String tooLongNotes = "注".repeat(10001);
+        String badNotesPayload = """
+                {
+                  "categoryId": %d,
+                  "name": "超长部署说明测试",
+                  "description": "正常描述",
+                  "promoVideoType": "NONE",
+                  "devOwner": "开发A",
+                  "opsOwner": "运维A",
+                  "deployments": [{
+                    "envName": "生产环境",
+                    "serverIp": "10.0.0.1",
+                    "serverSpec": "8C 16G",
+                    "deployPath": "/opt/app",
+                    "startCommand": "java -jar app.jar",
+                    "deployNotes": "%s"
+                  }]
+                }
+                """.formatted(category.getId(), tooLongNotes);
+
+        mockMvc.perform(post("/api/v1/systems").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(badNotesPayload))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
     private long uploadFile(String name, String contentType, String content, String bizType) throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", name, contentType, content.getBytes(StandardCharsets.UTF_8));
         MvcResult res = mockMvc.perform(multipart("/api/v1/files/upload")

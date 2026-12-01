@@ -15,6 +15,8 @@ import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.entity.SystemCategory;
 import com.aidept.ops.repository.ManagedSystemRepository;
 import com.aidept.ops.repository.SystemAttachmentRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,15 +42,18 @@ public class ManagedSystemService {
     private final SystemAttachmentRepository attachmentRepository;
     private final CategoryService categoryService;
     private final FileStorageService fileStorageService;
+    private final EntityManager entityManager;
 
     public ManagedSystemService(ManagedSystemRepository systemRepository,
                                 SystemAttachmentRepository attachmentRepository,
                                 CategoryService categoryService,
-                                FileStorageService fileStorageService) {
+                                FileStorageService fileStorageService,
+                                EntityManager entityManager) {
         this.systemRepository = systemRepository;
         this.attachmentRepository = attachmentRepository;
         this.categoryService = categoryService;
         this.fileStorageService = fileStorageService;
+        this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +93,9 @@ public class ManagedSystemService {
     @Transactional
     public ManagedSystemDetailResponse updateSystem(Long id, ManagedSystemRequest request) {
         ManagedSystem system = findOrThrow(id);
+        if (request.version() != null && !Objects.equals(system.getVersion(), request.version())) {
+            throw new BusinessException(HttpStatus.CONFLICT, "内容已被他人修改，请刷新后再改");
+        }
         SystemCategory category = categoryService.getEntity(request.categoryId());
         String systemCode = resolveSystemCode(request.systemCode(), system.getSystemCode());
 
@@ -97,6 +105,7 @@ public class ManagedSystemService {
 
         ValidatedMedia media = validateAndLoadMedia(request, id);
 
+        entityManager.lock(system, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
         applyFields(system, category, systemCode, request, media.videoType(), media.videoUrl());
         replaceDeployments(system, request.deployments());
         system.setUpdatedAt(LocalDateTime.now());
@@ -319,7 +328,8 @@ public class ManagedSystemService {
                 system.getRepoUrl(),
                 deploymentDtos,
                 system.getCreatedAt(),
-                system.getUpdatedAt()
+                system.getUpdatedAt(),
+                system.getVersion()
         );
     }
 

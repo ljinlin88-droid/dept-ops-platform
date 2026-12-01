@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS managed_system (
     repo_url          VARCHAR(512) NULL COMMENT '代码仓库地址',
     created_at        DATETIME(6)  NOT NULL COMMENT '创建时间',
     updated_at        DATETIME(6)  NOT NULL COMMENT '更新时间',
+    version           BIGINT       NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     PRIMARY KEY (id),
     UNIQUE KEY uk_managed_system_code (system_code),
     KEY idx_managed_system_category (category_id),
@@ -83,15 +84,24 @@ CREATE TABLE IF NOT EXISTS system_attachment (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统附件资源表（宣传视频/汇报PPT/架构图）';
 
 CREATE TABLE IF NOT EXISTS sys_user (
-    id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-    username      VARCHAR(64)  NOT NULL COMMENT '登录账号（唯一）',
-    password_hash VARCHAR(128) NOT NULL COMMENT 'BCrypt 加密密码哈希',
-    display_name  VARCHAR(64)  NOT NULL COMMENT '显示姓名',
-    role          VARCHAR(32)  NOT NULL COMMENT '角色：BOSS(老板)/ADMIN(管理员)/STAFF(普通员工)',
-    enabled       TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '账号是否启用（1启用/0停用）',
-    created_at    DATETIME(6)  NOT NULL COMMENT '创建时间',
-    updated_at    DATETIME(6)  NOT NULL COMMENT '更新时间',
+    id                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    username             VARCHAR(64)  NOT NULL COMMENT '登录账号（唯一）',
+    password_hash        VARCHAR(128) NOT NULL COMMENT 'BCrypt 加密密码哈希',
+    display_name         VARCHAR(64)  NOT NULL COMMENT '显示姓名',
+    role                 VARCHAR(32)  NOT NULL COMMENT '角色：BOSS(老板)/ADMIN(管理员)/STAFF(普通员工)',
+    enabled              TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '账号是否启用（1启用/0停用）',
+    must_change_password TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '首次登录或重置后是否强制改密（1是/0否）',
+    token_version        BIGINT       NOT NULL DEFAULT 0 COMMENT '会话凭证版本号（改密/重置/停用时递增，旧会话立即失效）',
+    created_at           DATETIME(6)  NOT NULL COMMENT '创建时间',
+    updated_at           DATETIME(6)  NOT NULL COMMENT '更新时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_sys_user_username (username),
     KEY idx_sys_user_role (role)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统账号与角色权限表';
+
+CREATE TABLE IF NOT EXISTS sys_bootstrap_state (
+    state_key   VARCHAR(64)  NOT NULL COMMENT '初始化状态键',
+    state_value VARCHAR(255) NOT NULL COMMENT '初始化状态值',
+    created_at  DATETIME(6)  NOT NULL COMMENT '记录创建时间',
+    PRIMARY KEY (state_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统首次初始化标记表（防止清空演示数据后重启重复灌入）';

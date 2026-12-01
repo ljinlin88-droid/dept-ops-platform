@@ -1,4 +1,4 @@
-import { api } from './api.js?v=20261201';
+import { api } from './api.js?v=20261202';
 import {
   escapeHtml,
   isSafeHttpUrl,
@@ -8,10 +8,11 @@ import {
   isImageAttachment,
   showToast,
   copyToClipboard
-} from './utils.js?v=20261201';
+} from './utils.js?v=20261202';
 
 const state = {
   currentUser: null,
+  forcePasswordChange: false,
   users: [],
   categories: [],
   systems: [],
@@ -20,6 +21,7 @@ const state = {
   keyword: '',
   currentDetail: null,
   editingSystemId: null,
+  editingSystemVersion: null,
   drawerMedia: {
     promoVideoFile: null,
     pptFiles: [],
@@ -112,8 +114,10 @@ const els = {
   userManageList: document.getElementById('userManageList'),
 
   pwdModalOverlay: document.getElementById('pwdModalOverlay'),
+  pwdForceNotice: document.getElementById('pwdForceNotice'),
   btnClosePwdModal: document.getElementById('btnClosePwdModal'),
   btnCancelPwdModal: document.getElementById('btnCancelPwdModal'),
+  btnForceLogout: document.getElementById('btnForceLogout'),
   pwdForm: document.getElementById('pwdForm'),
   pwdErrorBanner: document.getElementById('pwdErrorBanner'),
   oldPwdInput: document.getElementById('oldPwdInput'),
@@ -166,6 +170,10 @@ async function init() {
   applyRolePermissions();
   els.appShell.classList.remove('hidden');
   bindEvents();
+  if (state.currentUser.mustChangePassword) {
+    openPwdModal(true);
+    return;
+  }
   await refreshAll();
 }
 
@@ -226,7 +234,14 @@ function bindEvents() {
       window.location.replace('/login.html');
     }
   });
-  els.btnChangePwd.addEventListener('click', openPwdModal);
+  els.btnChangePwd.addEventListener('click', () => openPwdModal(false));
+  els.btnForceLogout.addEventListener('click', async () => {
+    try {
+      await api.logout();
+    } finally {
+      window.location.replace('/login.html');
+    }
+  });
   els.btnClosePwdModal.addEventListener('click', closePwdModal);
   els.btnCancelPwdModal.addEventListener('click', closePwdModal);
   els.pwdModalOverlay.addEventListener('click', (e) => {
@@ -711,6 +726,7 @@ async function openSystemDrawer(systemId) {
   }
 
   state.editingSystemId = systemId;
+  state.editingSystemVersion = null;
   state.sessionUploadedIds.clear();
   state.drawerMedia = { promoVideoFile: null, pptFiles: [], architectureFiles: [] };
   hideFormError();
@@ -730,6 +746,7 @@ async function openSystemDrawer(systemId) {
     els.drawerTitle.textContent = '编辑系统档案';
     try {
       const detail = await api.getSystem(systemId);
+      state.editingSystemVersion = detail.version ?? null;
       document.getElementById('fName').value = detail.name || '';
       els.fCategoryId.value = String(detail.categoryId);
       document.getElementById('fSystemCode').value = detail.systemCode || '';
@@ -1062,7 +1079,8 @@ async function handleSaveSystem(e) {
     opsOwnerContact: document.getElementById('fOpsOwnerContact').value.trim() || null,
     accessUrl: document.getElementById('fAccessUrl').value.trim() || null,
     repoUrl: document.getElementById('fRepoUrl').value.trim() || null,
-    deployments
+    deployments,
+    version: state.editingSystemId === null ? null : state.editingSystemVersion
   };
 
   if (!payload.name) return showFormError('请填写系统名称');
@@ -1417,15 +1435,23 @@ async function handleSaveUser(e) {
 
 /* ==================== Self Change Password Modal ==================== */
 
-function openPwdModal() {
+function openPwdModal(forced = false) {
+  state.forcePasswordChange = Boolean(forced);
   els.pwdForm.reset();
   els.pwdErrorBanner.textContent = '';
   els.pwdErrorBanner.classList.add('hidden');
+  els.pwdForceNotice.classList.toggle('hidden', !state.forcePasswordChange);
+  els.btnClosePwdModal.classList.toggle('hidden', state.forcePasswordChange);
+  els.btnCancelPwdModal.classList.toggle('hidden', state.forcePasswordChange);
+  els.btnForceLogout.classList.toggle('hidden', !state.forcePasswordChange);
   els.pwdModalOverlay.classList.remove('hidden');
   els.oldPwdInput.focus();
 }
 
 function closePwdModal() {
+  if (state.forcePasswordChange) {
+    return;
+  }
   els.pwdModalOverlay.classList.add('hidden');
 }
 
@@ -1447,6 +1473,11 @@ async function handleChangePassword(e) {
     els.pwdErrorBanner.classList.remove('hidden');
     return;
   }
+  if (newPwd === oldPwd) {
+    els.pwdErrorBanner.textContent = '新密码不能与原密码相同';
+    els.pwdErrorBanner.classList.remove('hidden');
+    return;
+  }
   if (newPwd !== confirmPwd) {
     els.pwdErrorBanner.textContent = '两次输入的新密码不一致';
     els.pwdErrorBanner.classList.remove('hidden');
@@ -1454,9 +1485,16 @@ async function handleChangePassword(e) {
   }
 
   try {
+    const wasForced = state.forcePasswordChange;
     await api.changePassword(oldPwd, newPwd);
+    state.forcePasswordChange = false;
+    state.currentUser = await api.me();
+    applyRolePermissions();
     closePwdModal();
-    showToast('密码修改成功');
+    showToast(wasForced ? '密码修改成功，欢迎进入平台' : '密码修改成功');
+    if (wasForced) {
+      await refreshAll();
+    }
   } catch (err) {
     els.pwdErrorBanner.textContent = err.message;
     els.pwdErrorBanner.classList.remove('hidden');

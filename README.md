@@ -36,9 +36,9 @@ start.bat
 ```
 
 启动完成后打开浏览器访问：
-- **平台主页（登录入口）**：`http://localhost:8080`（默认内置体验账号：`boss / Boss@2026`、`admin / Admin@2026`、`staff / Staff@2026`）
-- **中文 API 文档与调试台**：`http://localhost:8080/api-docs.html`
-- **原版 Swagger UI**：`http://localhost:8080/swagger-ui.html`
+- **平台主页（自动跳转登录页）**：`http://localhost:8080`（首次启动请查看终端日志获取随机生成的 `boss` 初始密码，或提前设置环境变量 `OPS_INIT_BOSS_PASSWORD`，首次登录需强制修改密码）
+- **中文 API 文档与调试台（需登录）**：`http://localhost:8080/api-docs.html`
+- **原版 Swagger UI（需登录）**：`http://localhost:8080/swagger-ui.html`
 
 > 详细部署、打包、环境变量与切换 MySQL 8 说明见 [docs/部署与运行说明.md](docs/部署与运行说明.md)。
 
@@ -53,3 +53,4 @@ start.bat
 | 3 | 系统部署和运行说明文档 | [docs/部署与运行说明.md](docs/部署与运行说明.md) |
 | 4 | 数据库设计说明（含 ER 图与表结构清单） | [docs/数据库设计说明.md](docs/数据库设计说明.md) & [docs/sql/schema-mysql.sql](docs/sql/schema-mysql.sql) |
 | 5 | 项目完成情况与功能总结（含 Boss 权限系统） | [docs/项目完成情况与交付总结.md](docs/项目完成情况与交付总结.md) |
+| 6 | 验收意见整改与复验说明 | [docs/验收意见修改与复验说明.md](docs/验收意见修改与复验说明.md) |

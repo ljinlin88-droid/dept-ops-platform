@@ -1,4 +1,4 @@
-import { escapeHtml, copyToClipboard, showToast, formatBytes } from './utils.js?v=20261201';
+import { escapeHtml, copyToClipboard, showToast, formatBytes } from './utils.js?v=20261202';
 
 const METHOD_ORDER = { GET: 1, POST: 2, PUT: 3, DELETE: 4, PATCH: 5 };
 const METHOD_CN = { GET: '查询', POST: '新增/上传', PUT: '更新', DELETE: '删除', PATCH: '局部更新' };

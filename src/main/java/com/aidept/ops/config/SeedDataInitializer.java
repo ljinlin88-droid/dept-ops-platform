@@ -6,12 +6,20 @@ import com.aidept.ops.common.SystemStatus;
 import com.aidept.ops.common.UserRole;
 import com.aidept.ops.entity.ManagedSystem;
 import com.aidept.ops.entity.ServerDeployment;
+import com.aidept.ops.entity.SysBootstrapState;
 import com.aidept.ops.entity.SysUser;
 import com.aidept.ops.entity.SystemCategory;
 import com.aidept.ops.repository.ManagedSystemRepository;
+import com.aidept.ops.repository.SysBootstrapStateRepository;
 import com.aidept.ops.repository.SysUserRepository;
 import com.aidept.ops.repository.SystemCategoryRepository;
 import com.aidept.ops.service.FileStorageService;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
+import org.apache.poi.xslf.usermodel.XSLFAutoShape;
+import org.apache.poi.xslf.usermodel.XSLFSlide;
+import org.apache.poi.xslf.usermodel.XSLFTextBox;
+import org.apache.poi.xslf.usermodel.XSLFTextParagraph;
+import org.apache.poi.xslf.usermodel.XSLFTextRun;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,84 +30,189 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Rectangle;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.List;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 @Component
 public class SeedDataInitializer implements ApplicationRunner {
 
+    public static final String KEY_BOSS_BOOTSTRAP = "BOSS_BOOTSTRAP_INITIALIZED";
+    public static final String KEY_DEMO_SEED = "DEMO_SEED_INITIALIZED";
+
     private static final Logger log = LoggerFactory.getLogger(SeedDataInitializer.class);
+    private static final String UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    private static final String LOWER = "abcdefghijkmnopqrstuvwxyz";
+    private static final String DIGITS = "23456789";
+    private static final String SYMBOLS = "@#$%&*!?";
+    private static final String ALL_CHARS = UPPER + LOWER + DIGITS + SYMBOLS;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final SystemCategoryRepository categoryRepository;
     private final ManagedSystemRepository systemRepository;
     private final SysUserRepository userRepository;
+    private final SysBootstrapStateRepository bootstrapStateRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
     private final TransactionTemplate transactionTemplate;
     private final boolean seedEnabled;
+    private final String configuredBossPassword;
+    private final String configuredAdminPassword;
+    private final String configuredStaffPassword;
 
     public SeedDataInitializer(SystemCategoryRepository categoryRepository,
                                ManagedSystemRepository systemRepository,
                                SysUserRepository userRepository,
+                               SysBootstrapStateRepository bootstrapStateRepository,
                                PasswordEncoder passwordEncoder,
                                FileStorageService fileStorageService,
                                TransactionTemplate transactionTemplate,
-                               @Value("${app.seed.enabled:true}") boolean seedEnabled) {
+                               @Value("${app.seed.enabled:true}") boolean seedEnabled,
+                               @Value("${app.security.init-boss-password:}") String configuredBossPassword,
+                               @Value("${app.security.init-admin-password:}") String configuredAdminPassword,
+                               @Value("${app.security.init-staff-password:}") String configuredStaffPassword) {
         this.categoryRepository = categoryRepository;
         this.systemRepository = systemRepository;
         this.userRepository = userRepository;
+        this.bootstrapStateRepository = bootstrapStateRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorageService = fileStorageService;
         this.transactionTemplate = transactionTemplate;
         this.seedEnabled = seedEnabled;
+        this.configuredBossPassword = configuredBossPassword;
+        this.configuredAdminPassword = configuredAdminPassword;
+        this.configuredStaffPassword = configuredStaffPassword;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        initialize(seedEnabled, configuredBossPassword, configuredAdminPassword, configuredStaffPassword);
+    }
+
+    public void seedIfEmpty() {
+        initialize(true, configuredBossPassword, configuredAdminPassword, configuredStaffPassword);
+    }
+
+    public void initialize(boolean includeDemoData,
+                           String bossPwdOverride,
+                           String adminPwdOverride,
+                           String staffPwdOverride) {
         transactionTemplate.executeWithoutResult(status -> {
-            seedDefaultUsersIfEmpty();
-            if (seedEnabled) {
-                doSeedIfEmpty();
+            bootstrapBossIfNeeded(bossPwdOverride);
+            if (includeDemoData) {
+                seedDemoOnce(adminPwdOverride, staffPwdOverride);
             }
         });
     }
 
-    public void seedIfEmpty() {
-        transactionTemplate.executeWithoutResult(status -> {
-            seedDefaultUsersIfEmpty();
-            doSeedIfEmpty();
-        });
-    }
-
-    private void seedDefaultUsersIfEmpty() {
-        if (userRepository.count() > 0) {
+    private void bootstrapBossIfNeeded(String bossPwdOverride) {
+        if (bootstrapStateRepository.existsById(KEY_BOSS_BOOTSTRAP) || userRepository.count() > 0) {
+            if (!bootstrapStateRepository.existsById(KEY_BOSS_BOOTSTRAP)) {
+                bootstrapStateRepository.save(new SysBootstrapState(KEY_BOSS_BOOTSTRAP, "existing-users"));
+            }
             return;
         }
-        createSeedUser("boss", "Boss@2026", "事业部负责人（Boss）", UserRole.BOSS);
-        createSeedUser("admin", "Admin@2026", "运维管理员", UserRole.ADMIN);
-        createSeedUser("staff", "Staff@2026", "部门员工", UserRole.STAFF);
-        log.info("Default accounts initialized: boss / admin / staff.");
+
+        boolean fromEnv = bossPwdOverride != null && !bossPwdOverride.isBlank();
+        String rawPassword = fromEnv ? bossPwdOverride.trim() : generateStrongPassword(16);
+        if (rawPassword.length() < 6) {
+            throw new IllegalStateException("环境变量 OPS_INIT_BOSS_PASSWORD 长度不能少于 6 位");
+        }
+
+        createSeedUser("boss", rawPassword, "事业部负责人（Boss）", UserRole.BOSS, true);
+        bootstrapStateRepository.save(new SysBootstrapState(KEY_BOSS_BOOTSTRAP, "true"));
+
+        if (fromEnv) {
+            log.warn("=========================================================================");
+            log.warn("  首次启动已初始化 Boss 账号：username = boss（密码来自环境变量 OPS_INIT_BOSS_PASSWORD）");
+            log.warn("  安全提示：首次登录后系统将强制要求修改密码。");
+            log.warn("=========================================================================");
+        } else {
+            log.warn("=========================================================================");
+            log.warn("  首次启动已自动生成随机 Boss 初始账号（仅本次打印，请妥善保存）：");
+            log.warn("    登录账号: boss");
+            log.warn("    初始密码: {}", rawPassword);
+            log.warn("  安全提示：首次登录后系统将强制要求修改密码；生产部署也可通过 OPS_INIT_BOSS_PASSWORD 指定。");
+            log.warn("=========================================================================");
+        }
     }
 
-    private void createSeedUser(String username, String rawPassword, String displayName, UserRole role) {
+    private void seedDemoOnce(String adminPwdOverride, String staffPwdOverride) {
+        if (bootstrapStateRepository.existsById(KEY_DEMO_SEED)) {
+            return;
+        }
+
+        if (!userRepository.existsByUsernameIgnoreCase("admin")) {
+            boolean adminFromEnv = adminPwdOverride != null && !adminPwdOverride.isBlank();
+            String adminPwd = adminFromEnv ? adminPwdOverride.trim() : generateStrongPassword(14);
+            createSeedUser("admin", adminPwd, "运维管理员（演示）", UserRole.ADMIN, true);
+            if (!adminFromEnv) {
+                log.warn("  [演示账号] 管理员: username = admin , 初始密码 = {}（首次登录需改密）", adminPwd);
+            } else {
+                log.warn("  [演示账号] 管理员: username = admin（密码来自环境变量 OPS_INIT_ADMIN_PASSWORD，首次登录需改密）");
+            }
+        }
+
+        if (!userRepository.existsByUsernameIgnoreCase("staff")) {
+            boolean staffFromEnv = staffPwdOverride != null && !staffPwdOverride.isBlank();
+            String staffPwd = staffFromEnv ? staffPwdOverride.trim() : generateStrongPassword(14);
+            createSeedUser("staff", staffPwd, "部门员工（演示）", UserRole.STAFF, true);
+            if (!staffFromEnv) {
+                log.warn("  [演示账号] 普通员工: username = staff , 初始密码 = {}（首次登录需改密）", staffPwd);
+            } else {
+                log.warn("  [演示账号] 普通员工: username = staff（密码来自环境变量 OPS_INIT_STAFF_PASSWORD，首次登录需改密）");
+            }
+        }
+
+        if (categoryRepository.count() == 0) {
+            populateDemoCategoriesAndSystems();
+        }
+        bootstrapStateRepository.save(new SysBootstrapState(KEY_DEMO_SEED, "true"));
+    }
+
+    private void createSeedUser(String username,
+                                String rawPassword,
+                                String displayName,
+                                UserRole role,
+                                boolean mustChangePassword) {
         SysUser user = new SysUser();
         user.setUsername(username);
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
         user.setDisplayName(displayName);
         user.setRole(role);
         user.setEnabled(Boolean.TRUE);
+        user.setMustChangePassword(mustChangePassword);
+        user.setTokenVersion(0L);
         userRepository.save(user);
     }
 
-    private void doSeedIfEmpty() {
-        if (categoryRepository.count() > 0) {
-            return;
+    private String generateStrongPassword(int length) {
+        int len = Math.max(length, 12);
+        char[] buf = new char[len];
+        buf[0] = UPPER.charAt(SECURE_RANDOM.nextInt(UPPER.length()));
+        buf[1] = LOWER.charAt(SECURE_RANDOM.nextInt(LOWER.length()));
+        buf[2] = DIGITS.charAt(SECURE_RANDOM.nextInt(DIGITS.length()));
+        buf[3] = SYMBOLS.charAt(SECURE_RANDOM.nextInt(SYMBOLS.length()));
+        for (int i = 4; i < len; i++) {
+            buf[i] = ALL_CHARS.charAt(SECURE_RANDOM.nextInt(ALL_CHARS.length()));
         }
+        // Fisher-Yates shuffle
+        for (int i = len - 1; i > 0; i--) {
+            int j = SECURE_RANDOM.nextInt(i + 1);
+            char tmp = buf[i];
+            buf[i] = buf[j];
+            buf[j] = tmp;
+        }
+        return new String(buf);
+    }
+
+    private void populateDemoCategoriesAndSystems() {
         log.info("Initializing AI department demo categories and managed systems...");
 
         SystemCategory llmCat = createCategory("大模型与智能体", "LLM_AGENT", "面向部门内部与业务线的大模型问答、RAG与智能体平台", 10);
@@ -126,12 +239,22 @@ public class SeedDataInitializer implements ApplicationRunner {
         attachArchitectureSvg(rag, "企业级知识库问答平台-系统架构图.svg", "企业级知识库问答平台（AI-RAG-01）",
                 "Web 工作台 / 企微机器人", "API 网关 + 文档解析与切片服务", "Milvus 向量库 + ES 全文索引", "vLLM 推理集群 (2xA100)");
         attachMultiSlidePptx(rag, "企业级知识库问答平台-季度业务汇报.pptx", List.of(
-                new SlideData("企业级知识库问答平台（AI-RAG-01）", "人工智能事业部 · 季度业务成果汇报\n核心定位：部门内部研发规范、项目文档与运维手册统一问答入口"),
-                new SlideData("核心指标与建设成果", "• 已接入部门文档 12,400+ 份，覆盖研发/测试/交付全链路\n• 混合检索 + Rerank 重排后 Top-3 命中率提升至 91.4%\n• 服务 180+ 内部技术人员，日均问答 1,600+ 次")
+                new SlideData("企业级知识库问答平台（AI-RAG-01）", "人工智能事业部 · 季度业务成果汇报",
+                        List.of("核心定位：部门内部研发规范、项目文档与运维手册统一问答入口",
+                                "服务范围：覆盖事业部研发、测试与项目交付 180+ 技术人员")),
+                new SlideData("核心指标与建设成果", "季度运行数据复盘",
+                        List.of("已接入部门文档 12,400+ 份，覆盖研发/测试/交付全链路",
+                                "混合检索 + Rerank 重排后 Top-3 命中率提升至 91.4%",
+                                "日均问答 1,600+ 次，新人项目交接资料查询耗时降低 65%"))
         ));
         attachMultiSlidePptx(rag, "企业级知识库问答平台-运维交接手册.pptx", List.of(
-                new SlideData("AI-RAG-01 架构与运维交接手册", "开发负责人：陈思远  |  运维负责人：林泽宇\n生产节点：10.20.11.15 (2xA100 80G)  |  测试节点：10.20.12.21"),
-                new SlideData("日常巡检与启停规范", "• 部署路径：/opt/aidept/rag-hub\n• 启动命令：docker compose -f docker-compose.prod.yml up -d\n• 依赖检查：Milvus 2.4 (10.20.11.18:19530) 与 Redis 7 健康状态")
+                new SlideData("AI-RAG-01 架构与运维交接手册", "开发负责人：陈思远  |  运维负责人：林泽宇",
+                        List.of("生产节点：10.20.11.15（32C 128G / 2xA100 80G / Ubuntu 22.04）",
+                                "测试节点：10.20.12.21（16C 64G / 1xL40S / Ubuntu 22.04）")),
+                new SlideData("日常巡检与启停规范", "生产运维核心命令与中间件依赖",
+                        List.of("部署路径：/opt/aidept/rag-hub",
+                                "启动命令：docker compose -f docker-compose.prod.yml up -d",
+                                "依赖检查：Milvus 2.4 (10.20.11.18:19530) 与 Redis 7 健康状态"))
         ));
 
         // 2. Industrial Vision Inspection Platform
@@ -153,12 +276,22 @@ public class SeedDataInitializer implements ApplicationRunner {
         attachArchitectureSvg(vision, "工业视觉质检平台-部署架构图.svg", "工业视觉质检推理平台（AI-CV-02）",
                 "工业相机 RTSP / MQTT 边缘盒子", "流媒体接入与预处理集群", "TensorRT GPU 推理引擎 (4xL40S)", "质检看板 + 样本回流存储");
         attachMultiSlidePptx(vision, "工业视觉质检平台-项目验收汇报.pptx", List.of(
-                new SlideData("工业视觉质检推理平台（AI-CV-02）", "人工智能事业部 · 项目验收与产线落地汇报\n覆盖 6 条产线毫秒级实时缺陷检测与良率看板"),
-                new SlideData("性能基准与业务价值", "• 单帧推理时延 < 18ms（TensorRT FP16 4xL40S 加速）\n• 漏检率 < 0.2%，支持边缘工控机断网本地缓存续传\n• 误报样本自动回流训练集，周度闭环迭代")
+                new SlideData("工业视觉质检推理平台（AI-CV-02）", "人工智能事业部 · 项目验收与产线落地汇报",
+                        List.of("覆盖 6 条核心产线毫秒级实时缺陷检测与良率看板",
+                                "支持边缘节点灰度发布与误报样本自动回流")),
+                new SlideData("性能基准与业务价值", "TensorRT GPU 集群实测数据",
+                        List.of("单帧推理时延 < 18ms（TensorRT FP16 4xL40S 加速）",
+                                "漏检率 < 0.2%，支持边缘工控机断网本地缓存续传",
+                                "误报样本自动回流训练集，形成周度闭环迭代"))
         ));
         attachMultiSlidePptx(vision, "工业视觉质检平台-部署运维指南.pptx", List.of(
-                new SlideData("AI-CV-02 部署拓扑与交接文档", "开发负责人：周佳宁  |  运维负责人：王建国\n生产集群：10.20.21.30 (8443 / 1883)  |  预发：10.20.22.31"),
-                new SlideData("权重更新与应急重启流程", "• 部署路径：/srv/vision-qc/current\n• 重启命令：supervisorctl restart vision-qc:*\n• 模型目录：/data/models/vision（热更新前须先在预发环境回归）")
+                new SlideData("AI-CV-02 部署拓扑与交接文档", "开发负责人：周佳宁  |  运维负责人：王建国",
+                        List.of("生产集群：10.20.21.30（8443 / 1883，4xL40S / Rocky Linux 9）",
+                                "预发验证：10.20.22.31（8443，1xRTX4090 / Rocky Linux 9）")),
+                new SlideData("权重更新与应急重启流程", "变更操作规范",
+                        List.of("部署路径：/srv/vision-qc/current",
+                                "重启命令：supervisorctl restart vision-qc:*",
+                                "模型目录：/data/models/vision（热更新前须先在预发环境回归）"))
         ));
 
         // 3. AI Training Data Governance Platform
@@ -177,12 +310,22 @@ public class SeedDataInitializer implements ApplicationRunner {
         attachArchitectureSvg(dataPlatform, "AI数据治理平台-数据流架构图.svg", "AI 训练数据标注与治理平台（AI-DATA-03）",
                 "协同标注工作台 / 质检端", "任务编排与预标注调度服务", "PostgreSQL 元数据 + Ceph 对象存储", "训练集群语料导出通道");
         attachMultiSlidePptx(dataPlatform, "AI数据治理平台-年度规划汇报.pptx", List.of(
-                new SlideData("AI 训练数据标注与治理平台（AI-DATA-03）", "人工智能事业部 · 多模态数据资产治理汇报\n统一文本、图像、语音标注、质检与版本血缘管理"),
-                new SlideData("数据治理能力与扩容计划", "• 已沉淀高质量版本化数据集 480+ 份，支持一键导出 Parquet/JSONL\n• AI 预标注辅助使人工标注人效提升约 2.6 倍\n• 本期维护窗口完成 Ceph 对象存储扩容至 120TB")
+                new SlideData("AI 训练数据标注与治理平台（AI-DATA-03）", "人工智能事业部 · 多模态数据资产治理汇报",
+                        List.of("统一文本、图像、语音标注、质检与版本血缘管理",
+                                "打通训练集群 Parquet/JSONL 语料标准化导出流水线")),
+                new SlideData("数据治理能力与扩容计划", "资产规模与近期维护项",
+                        List.of("已沉淀高质量版本化数据集 480+ 份，支持一键快照回溯",
+                                "AI 预标注辅助使人工标注人效提升约 2.6 倍",
+                                "本期维护窗口完成 Ceph 对象存储扩容至 120TB"))
         ));
         attachMultiSlidePptx(dataPlatform, "AI数据治理平台-运维备份手册.pptx", List.of(
-                new SlideData("AI-DATA-03 运维与备份交接手册", "开发负责人：赵文博  |  运维负责人：孙晓峰\n生产节点：10.20.31.40:8088 (24C 96G / 4TB NVMe)"),
-                new SlideData("服务启停与定期备份策略", "• 部署路径：/opt/data-studio/app\n• 启动命令：nohup java -Xms4g -Xmx8g -jar data-studio.jar > /var/log/data-studio.log 2>&1 &\n• 定时备份：每周日 02:00 同步元数据至 10.20.31.99:/backup/data-studio")
+                new SlideData("AI-DATA-03 运维与备份交接手册", "开发负责人：赵文博  |  运维负责人：孙晓峰",
+                        List.of("生产节点：10.20.31.40:8088（24C 96G / 4TB NVMe）",
+                                "当前状态：存储扩容维护窗口")),
+                new SlideData("服务启停与定期备份策略", "运维值守指引",
+                        List.of("部署路径：/opt/data-studio/app",
+                                "启动命令：nohup java -Xms4g -Xmx8g -jar data-studio.jar > /var/log/data-studio.log 2>&1 &",
+                                "定时备份：每周日 02:00 同步元数据至 10.20.31.99:/backup/data-studio"))
         ));
 
         // 4. Model Gateway & Evaluation Hub
@@ -204,15 +347,25 @@ public class SeedDataInitializer implements ApplicationRunner {
         attachArchitectureSvg(gateway, "模型服务网关-高可用架构图.svg", "模型服务网关与评测中心（AI-GW-04）",
                 "业务应用 / 智能体客户端", "统一 API 网关 (鉴权/限流/熔断)", "多模型路由池 (Qwen / DeepSeek / VL)", "Token 审计 + 自动化评测引擎");
         attachMultiSlidePptx(gateway, "模型服务网关与评测中心-架构宣讲PPT.pptx", List.of(
-                new SlideData("模型服务网关与评测中心（AI-GW-04）", "人工智能事业部 · 统一大模型接入与评测基础设施宣讲\n一套 OpenAI 兼容协议接入全事业部模型资产"),
-                new SlideData("网关路由与评测体系", "• 统一纳管 14 个内网开源与多模态推理实例，支持权重灰度与熔断切换\n• 细粒度项目级 Token 配额与成本分摊审计\n• 内置 8 套部门评测基准集，新模型上线前自动生成回归对比报告")
+                new SlideData("模型服务网关与评测中心（AI-GW-04）", "人工智能事业部 · 统一大模型接入与评测基础设施",
+                        List.of("一套 OpenAI 兼容协议接入全事业部开源与商用模型资产",
+                                "提供统一鉴权、配额限流、Token 审计与自动熔断")),
+                new SlideData("网关路由与评测体系", "核心能力一览",
+                        List.of("统一纳管 14 个内网开源与多模态推理实例，支持权重灰度切换",
+                                "细粒度项目级 Token 配额与成本分摊审计",
+                                "内置 8 套部门评测基准集，新模型上线前自动生成回归对比报告"))
         ));
         attachMultiSlidePptx(gateway, "模型服务网关与评测中心-故障排障手册.pptx", List.of(
-                new SlideData("AI-GW-04 日常运维与故障排障手册", "开发负责人：刘欣然  |  运维负责人：林泽宇\n生产：10.20.41.10 (8000/8001)  |  开发：10.20.42.10 (8000)"),
-                new SlideData("高频排障与续期清单", "• 启动方式：systemctl start model-gateway.service（路径 /opt/model-gateway）\n• 下游推理超时自动熔断阈值 30s，可在管理后台 8001 实时摘除异常节点\n• 每年 10 月需续期内网 Nginx 反向代理证书")
+                new SlideData("AI-GW-04 日常运维与故障排障手册", "开发负责人：刘欣然  |  运维负责人：林泽宇",
+                        List.of("生产节点：10.20.41.10（8000 网关转发 / 8001 评测管理台）",
+                                "开发节点：10.20.42.10（8000 模型适配器联调环境）")),
+                new SlideData("高频排障与续期清单", "关键运维事项",
+                        List.of("启动方式：systemctl start model-gateway.service（路径 /opt/model-gateway）",
+                                "下游推理超时自动熔断阈值 30s，可在 8001 管理后台实时摘除异常节点",
+                                "每年 10 月需续期内网 Nginx 反向代理证书"))
         ));
 
-        log.info("Demo seed data initialized: 4 categories, 4 managed systems (each with 1 MP4 video, 2 PPTX, 1 SVG architecture diagram).");
+        log.info("Demo seed data initialized: 4 categories, 4 managed systems (each with 1 MP4 video, 2 Apache POI PPTX, 1 SVG architecture diagram).");
     }
 
     private SystemCategory createCategory(String name, String code, String description, int sortOrder) {
@@ -336,7 +489,7 @@ public class SeedDataInitializer implements ApplicationRunner {
     }
 
     private void attachMultiSlidePptx(ManagedSystem system, String filename, List<SlideData> slides) {
-        byte[] pptxBytes = buildValidMultiSlidePptx(slides);
+        byte[] pptxBytes = buildPoiMultiSlidePptx(slides);
         fileStorageService.storeBytes(
                 pptxBytes,
                 filename,
@@ -346,108 +499,83 @@ public class SeedDataInitializer implements ApplicationRunner {
         );
     }
 
-    private byte[] buildValidMultiSlidePptx(List<SlideData> slides) {
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-             ZipOutputStream zos = new ZipOutputStream(baos, StandardCharsets.UTF_8)) {
+    /**
+     * 使用 Apache POI XMLSlideShow 生成包含完整母版、版式、主题与 16:9 页面的标准 OOXML PPTX 文件，
+     * 可直接在 Microsoft PowerPoint、WPS 演示与 LibreOffice Impress 中打开。
+     */
+    private byte[] buildPoiMultiSlidePptx(List<SlideData> slides) {
+        try (XMLSlideShow ppt = new XMLSlideShow();
+             ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            ppt.setPageSize(new Dimension(960, 540));
 
-            StringBuilder contentTypes = new StringBuilder("""
-                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                    <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-                      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-                      <Default Extension="xml" ContentType="application/xml"/>
-                      <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
-                    """);
-            StringBuilder sldIdLst = new StringBuilder();
-            StringBuilder presRels = new StringBuilder("""
-                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-                    """);
+            Color headerBg = new Color(20, 32, 48);
+            Color accentBlue = new Color(29, 91, 255);
+            Color textPrimary = new Color(20, 32, 48);
+            Color textSecondary = new Color(71, 85, 105);
 
             for (int i = 0; i < slides.size(); i++) {
-                int idx = i + 1;
-                contentTypes.append("  <Override PartName=\"/ppt/slides/slide")
-                        .append(idx)
-                        .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>\n");
-                sldIdLst.append("    <p:sldId id=\"").append(255 + idx).append("\" r:id=\"rId").append(idx).append("\"/>\n");
-                presRels.append("  <Relationship Id=\"rId").append(idx)
-                        .append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide")
-                        .append(idx).append(".xml\"/>\n");
-            }
-            contentTypes.append("</Types>");
-            presRels.append("</Relationships>");
+                SlideData data = slides.get(i);
+                XSLFSlide slide = ppt.createSlide();
 
-            writeEntry(zos, "[Content_Types].xml", contentTypes.toString());
-            writeEntry(zos, "_rels/.rels", """
-                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-                      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
-                    </Relationships>
-                    """);
-            writeEntry(zos, "ppt/presentation.xml", """
-                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                    <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-                                    xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-                                    xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
-                      <p:sldIdLst>
-                    %s  </p:sldIdLst>
-                      <p:sldSz cx="9144000" cy="5143500" type="screen16x9"/>
-                      <p:notesSz cx="6858000" cy="9144000"/>
-                    </p:presentation>
-                    """.formatted(sldIdLst.toString()));
-            writeEntry(zos, "ppt/_rels/presentation.xml.rels", presRels.toString());
+                // Top header bar
+                XSLFAutoShape banner = slide.createAutoShape();
+                banner.setAnchor(new Rectangle(0, 0, 960, 88));
+                banner.setFillColor(headerBg);
 
-            for (int i = 0; i < slides.size(); i++) {
-                SlideData slide = slides.get(i);
-                StringBuilder bodyParagraphs = new StringBuilder();
-                for (String line : slide.body().split("\n")) {
-                    bodyParagraphs.append("<a:p><a:r><a:rPr lang=\"zh-CN\" sz=\"1800\"/><a:t>")
-                            .append(escapeXml(line))
-                            .append("</a:t></a:r></a:p>\n");
+                XSLFTextBox titleBox = slide.createTextBox();
+                titleBox.setAnchor(new Rectangle(44, 18, 860, 52));
+                XSLFTextParagraph tp = titleBox.addNewTextParagraph();
+                XSLFTextRun tr = tp.addNewTextRun();
+                tr.setText(data.title());
+                tr.setFontFamily("Microsoft YaHei");
+                tr.setFontSize(24.0);
+                tr.setBold(true);
+                tr.setFontColor(Color.WHITE);
+
+                // Accent bar + subtitle
+                XSLFAutoShape accent = slide.createAutoShape();
+                accent.setAnchor(new Rectangle(44, 114, 6, 28));
+                accent.setFillColor(accentBlue);
+
+                XSLFTextBox subBox = slide.createTextBox();
+                subBox.setAnchor(new Rectangle(62, 112, 850, 36));
+                XSLFTextParagraph sp = subBox.addNewTextParagraph();
+                XSLFTextRun sr = sp.addNewTextRun();
+                sr.setText(data.subtitle());
+                sr.setFontFamily("Microsoft YaHei");
+                sr.setFontSize(15.0);
+                sr.setBold(true);
+                sr.setFontColor(textSecondary);
+
+                // Body bullet points
+                XSLFTextBox bodyBox = slide.createTextBox();
+                bodyBox.setAnchor(new Rectangle(52, 170, 856, 300));
+                for (String bullet : data.bullets()) {
+                    XSLFTextParagraph bp = bodyBox.addNewTextParagraph();
+                    bp.setSpaceAfter(14.0);
+                    XSLFTextRun br = bp.addNewTextRun();
+                    br.setText("•  " + bullet);
+                    br.setFontFamily("Microsoft YaHei");
+                    br.setFontSize(16.0);
+                    br.setFontColor(textPrimary);
                 }
-                String slideXml = """
-                        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                        <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-                               xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
-                          <p:cSld>
-                            <p:spTree>
-                              <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
-                              <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-                              <p:sp>
-                                <p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
-                                <p:spPr><a:xfrm><a:off x="571500" y="548640"/><a:ext cx="8001000" cy="822960"/></a:xfrm></p:spPr>
-                                <p:txBody>
-                                  <a:bodyPr/>
-                                  <a:lstStyle/>
-                                  <a:p><a:r><a:rPr lang="zh-CN" sz="2800" b="1"/><a:t>%s</a:t></a:r></a:p>
-                                </p:txBody>
-                              </p:sp>
-                              <p:sp>
-                                <p:nvSpPr><p:cNvPr id="3" name="Body"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
-                                <p:spPr><a:xfrm><a:off x="571500" y="1554480"/><a:ext cx="8001000" cy="2926080"/></a:xfrm></p:spPr>
-                                <p:txBody>
-                                  <a:bodyPr wrap="square"/>
-                                  <a:lstStyle/>
-                                  %s
-                                </p:txBody>
-                              </p:sp>
-                            </p:spTree>
-                          </p:cSld>
-                        </p:sld>
-                        """.formatted(escapeXml(slide.title()), bodyParagraphs.toString());
-                writeEntry(zos, "ppt/slides/slide" + (i + 1) + ".xml", slideXml);
+
+                // Footer
+                XSLFTextBox footerBox = slide.createTextBox();
+                footerBox.setAnchor(new Rectangle(44, 496, 872, 28));
+                XSLFTextParagraph fp = footerBox.addNewTextParagraph();
+                XSLFTextRun fr = fp.addNewTextRun();
+                fr.setText("人工智能事业部 · 部门运维系统管理平台（T-13）    第 " + (i + 1) + " / " + slides.size() + " 页");
+                fr.setFontFamily("Microsoft YaHei");
+                fr.setFontSize(10.5);
+                fr.setFontColor(textSecondary);
             }
 
-            zos.finish();
+            ppt.write(baos);
             return baos.toByteArray();
         } catch (IOException ex) {
-            throw new IllegalStateException("Failed to build sample PPTX", ex);
+            throw new IllegalStateException("Failed to build Apache POI PPTX", ex);
         }
-    }
-
-    private void writeEntry(ZipOutputStream zos, String name, String content) throws IOException {
-        zos.putNextEntry(new ZipEntry(name));
-        zos.write(content.trim().getBytes(StandardCharsets.UTF_8));
-        zos.closeEntry();
     }
 
     private String escapeXml(String input) {
@@ -457,6 +585,6 @@ public class SeedDataInitializer implements ApplicationRunner {
                 .replace("\"", "&quot;");
     }
 
-    private record SlideData(String title, String body) {
+    private record SlideData(String title, String subtitle, List<String> bullets) {
     }
 }

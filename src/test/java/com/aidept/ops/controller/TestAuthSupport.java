@@ -20,10 +20,13 @@ final class TestAuthSupport {
             u.setDisplayName("测试Boss");
             u.setRole(UserRole.BOSS);
             u.setEnabled(true);
+            u.setMustChangePassword(false);
+            u.setTokenVersion(0L);
             return userRepository.save(u);
         });
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(AuthContext.SESSION_USER_ID, boss.getId());
+        session.setAttribute(AuthContext.SESSION_TOKEN_VERSION, boss.getTokenVersion());
         return session;
     }
 }

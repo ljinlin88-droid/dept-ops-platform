@@ -1,5 +1,6 @@
 package com.aidept.ops.common;
 
+import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -7,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -83,10 +85,41 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(415, "不支持的请求内容类型"));
     }
 
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(Exception ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(409, "内容已被他人修改，请刷新后再改"));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        if (isDataTruncationError(ex)) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(400, "输入内容超过字段长度限制，请精简后重试"));
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.error(409, "数据违反唯一性或关联约束，请检查编码、名称或引用关系"));
+    }
+
+    private boolean isDataTruncationError(Throwable ex) {
+        Throwable cursor = ex;
+        while (cursor != null) {
+            if (cursor instanceof java.sql.DataTruncation) {
+                return true;
+            }
+            String msg = cursor.getMessage();
+            if (msg != null) {
+                String lower = msg.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("data too long")
+                        || lower.contains("value too long")
+                        || lower.contains("too long for column")
+                        || lower.contains("data truncation")) {
+                    return true;
+                }
+            }
+            cursor = cursor.getCause();
+        }
+        return false;
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

@@ -2,23 +2,33 @@ package com.aidept.ops.config;
 
 import com.aidept.ops.common.AttachmentBizType;
 import com.aidept.ops.common.PromoVideoType;
+import com.aidept.ops.common.UserRole;
 import com.aidept.ops.entity.ManagedSystem;
+import com.aidept.ops.entity.SysUser;
 import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.repository.ManagedSystemRepository;
+import com.aidept.ops.repository.SysBootstrapStateRepository;
 import com.aidept.ops.repository.SysUserRepository;
 import com.aidept.ops.repository.SystemAttachmentRepository;
 import com.aidept.ops.repository.SystemCategoryRepository;
 import com.aidept.ops.service.FileStorageService;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,6 +52,12 @@ class SeedDataInitializerTest {
     private SysUserRepository userRepository;
 
     @Autowired
+    private SysBootstrapStateRepository bootstrapStateRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
     private FileStorageService fileStorageService;
 
     @BeforeEach
@@ -51,15 +67,24 @@ class SeedDataInitializerTest {
         systemRepository.deleteAll();
         categoryRepository.deleteAll();
         userRepository.deleteAll();
+        bootstrapStateRepository.deleteAll();
     }
 
     @Test
-    void testSeedPopulatesDemoDataWithVideoTwoPptsAndNoDeadLinks() throws Exception {
+    void testSeedPopulatesDemoDataWithPoiPptxAndOneTimeBootstrapMarker() throws Exception {
         seedDataInitializer.seedIfEmpty();
 
         assertThat(userRepository.count()).isEqualTo(3);
         assertThat(categoryRepository.count()).isEqualTo(4);
         assertThat(systemRepository.count()).isEqualTo(4);
+
+        // No hardcoded legacy default passwords; all initial accounts require password change
+        for (SysUser user : userRepository.findAll()) {
+            assertThat(user.isMustChangePassword()).isTrue();
+            assertThat(passwordEncoder.matches("Boss@2026", user.getPasswordHash())).isFalse();
+            assertThat(passwordEncoder.matches("Admin@2026", user.getPasswordHash())).isFalse();
+            assertThat(passwordEncoder.matches("Staff@2026", user.getPasswordHash())).isFalse();
+        }
 
         List<ManagedSystem> systems = systemRepository.findAll();
         for (ManagedSystem sys : systems) {
@@ -85,12 +110,24 @@ class SeedDataInitializerTest {
             assertThat(videoBytes.length).isGreaterThan(1024);
             assertThat(new String(videoBytes, 4, 4, StandardCharsets.US_ASCII)).isEqualTo("ftyp");
 
-            // Verify both PPTX files are valid ZIP archives ("PK")
+            // Verify both PPTX files are complete Apache POI OOXML archives with master, layout, theme & 2 slides
             for (SystemAttachment ppt : ppts) {
                 byte[] pptBytes = Files.readAllBytes(fileStorageService.resolveFilePath(ppt));
-                assertThat(pptBytes.length).isGreaterThan(200);
-                assertThat(pptBytes[0]).isEqualTo((byte) 'P');
-                assertThat(pptBytes[1]).isEqualTo((byte) 'K');
+                Set<String> entryNames = new HashSet<>();
+                try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(pptBytes))) {
+                    ZipEntry entry;
+                    while ((entry = zis.getNextEntry()) != null) {
+                        entryNames.add(entry.getName());
+                    }
+                }
+                assertThat(entryNames).anyMatch(n -> n.startsWith("ppt/slideMasters/slideMaster"));
+                assertThat(entryNames).anyMatch(n -> n.startsWith("ppt/slideLayouts/slideLayout"));
+                assertThat(entryNames).anyMatch(n -> n.startsWith("ppt/theme/theme"));
+
+                try (XMLSlideShow parsed = new XMLSlideShow(new ByteArrayInputStream(pptBytes))) {
+                    assertThat(parsed.getSlides()).hasSize(2);
+                    assertThat(parsed.getSlideMasters()).isNotEmpty();
+                }
             }
 
             for (SystemAttachment att : atts) {
@@ -104,5 +141,40 @@ class SeedDataInitializerTest {
         seedDataInitializer.seedIfEmpty();
         assertThat(categoryRepository.count()).isEqualTo(4);
         assertThat(systemRepository.count()).isEqualTo(4);
+
+        // Even after deleting ALL categories and systems, restarting/seeding must NOT re-populate demo data
+        fileStorageService.deleteAttachments(attachmentRepository.findAll());
+        systemRepository.deleteAll();
+        categoryRepository.deleteAll();
+
+        seedDataInitializer.seedIfEmpty();
+        assertThat(categoryRepository.count()).isZero();
+        assertThat(systemRepository.count()).isZero();
+    }
+
+    @Test
+    void testProductionBootstrapWithoutDemoSeedCreatesOnlyRandomBossAndRejectsLegacyPasswords() {
+        seedDataInitializer.initialize(false, null, null, null);
+
+        assertThat(userRepository.count()).isEqualTo(1);
+        assertThat(categoryRepository.count()).isZero();
+        assertThat(userRepository.existsByUsernameIgnoreCase("admin")).isFalse();
+        assertThat(userRepository.existsByUsernameIgnoreCase("staff")).isFalse();
+
+        SysUser boss = userRepository.findByUsernameIgnoreCase("boss").orElseThrow();
+        assertThat(boss.getRole()).isEqualTo(UserRole.BOSS);
+        assertThat(boss.isEnabled()).isTrue();
+        assertThat(boss.isMustChangePassword()).isTrue();
+        assertThat(passwordEncoder.matches("Boss@2026", boss.getPasswordHash())).isFalse();
+    }
+
+    @Test
+    void testProductionBootstrapUsesConfiguredEnvPasswordAndForcesFirstChange() {
+        seedDataInitializer.initialize(false, "InitSecret#9876", null, null);
+
+        assertThat(userRepository.count()).isEqualTo(1);
+        SysUser boss = userRepository.findByUsernameIgnoreCase("boss").orElseThrow();
+        assertThat(passwordEncoder.matches("InitSecret#9876", boss.getPasswordHash())).isTrue();
+        assertThat(boss.isMustChangePassword()).isTrue();
     }
 }

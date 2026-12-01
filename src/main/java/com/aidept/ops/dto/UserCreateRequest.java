@@ -15,7 +15,7 @@ public record UserCreateRequest(
         @Pattern(regexp = "^[a-zA-Z0-9_.-]+$", message = "登录账号仅支持字母、数字、下划线、点或短横线")
         String username,
 
-        @Schema(description = "初始密码（至少6位）", example = "Ops@2026")
+        @Schema(description = "初始密码（至少6位）", example = "<请输入初始密码>")
         @NotBlank(message = "初始密码不能为空")
         @Size(min = 6, max = 64, message = "密码长度需在 6 到 64 位之间")
         String password,

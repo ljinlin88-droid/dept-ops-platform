@@ -2,6 +2,7 @@ package com.aidept.ops.controller;
 
 import com.aidept.ops.common.ApiResponse;
 import com.aidept.ops.config.AuthContext;
+import com.aidept.ops.config.security.BossOnly;
 import com.aidept.ops.dto.UserCreateRequest;
 import com.aidept.ops.dto.UserResponse;
 import com.aidept.ops.dto.UserUpdateRequest;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@BossOnly
 @Tag(name = "账号与角色权限管理（仅Boss）", description = "供 Boss 账号维护管理员和员工账号、角色分配、启停与重置密码")
 @RestController
 @RequestMapping("/api/v1/users")

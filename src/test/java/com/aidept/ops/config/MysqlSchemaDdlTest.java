@@ -30,9 +30,9 @@ class MysqlSchemaDdlTest {
                         """);
                 st.execute("""
                         INSERT INTO managed_system (category_id, system_code, name, status, summary, description,
-                            promo_video_type, dev_owner, ops_owner, created_at, updated_at)
+                            promo_video_type, dev_owner, ops_owner, created_at, updated_at, version)
                         VALUES (1, 'AI-01', '知识库系统', 'RUNNING', '简介', '详细描述',
-                            'NONE', '张三', '李四', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                            'NONE', '张三', '李四', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)
                         """);
                 st.execute("""
                         INSERT INTO server_deployment (system_id, env_name, server_ip, server_port, server_spec,
@@ -53,10 +53,20 @@ class MysqlSchemaDdlTest {
                 }
 
                 st.execute("""
-                        INSERT INTO sys_user (username, password_hash, display_name, role, enabled, created_at, updated_at)
-                        VALUES ('boss', '$2a$10$examplehash', '事业部负责人', 'BOSS', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                        INSERT INTO sys_user (username, password_hash, display_name, role, enabled,
+                            must_change_password, token_version, created_at, updated_at)
+                        VALUES ('boss', '$2a$10$examplehash', '事业部负责人', 'BOSS', 1, 1, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                         """);
                 try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM sys_user WHERE role = 'BOSS'")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getInt(1)).isEqualTo(1);
+                }
+
+                st.execute("""
+                        INSERT INTO sys_bootstrap_state (state_key, state_value, created_at)
+                        VALUES ('DEMO_SEED_INITIALIZED', 'true', CURRENT_TIMESTAMP)
+                        """);
+                try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM sys_bootstrap_state")) {
                     assertThat(rs.next()).isTrue();
                     assertThat(rs.getInt(1)).isEqualTo(1);
                 }

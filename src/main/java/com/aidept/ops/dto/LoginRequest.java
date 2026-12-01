@@ -5,11 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 
 @Schema(description = "账号登录请求")
 public record LoginRequest(
-        @Schema(description = "登录账号", example = "boss")
+        @Schema(description = "登录账号", example = "<请输入账号>")
         @NotBlank(message = "请输入登录账号")
         String username,
 
-        @Schema(description = "登录密码", example = "Boss@2026")
+        @Schema(description = "登录密码", example = "<请输入密码>")
         @NotBlank(message = "请输入登录密码")
         String password
 ) {

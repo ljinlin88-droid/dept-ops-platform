@@ -8,6 +8,7 @@ import com.aidept.ops.service.FileStorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -64,7 +65,8 @@ public class FileController {
     @GetMapping("/{id}/preview")
     public ResponseEntity<Resource> preview(
             @Parameter(description = "附件ID", example = "1") @PathVariable Long id,
-            @Parameter(hidden = true) @RequestHeader HttpHeaders requestHeaders) throws IOException {
+            @Parameter(hidden = true) @RequestHeader HttpHeaders requestHeaders,
+            HttpServletResponse httpResponse) throws IOException {
         SystemAttachment attachment = fileStorageService.getAttachment(id);
         Path filePath = fileStorageService.resolveFilePath(attachment);
         long contentLength = Files.size(filePath);
@@ -97,7 +99,7 @@ public class FileController {
                     .contentLength(chunkLength)
                     .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                     .header(HttpHeaders.CONTENT_RANGE, "bytes " + start + "-" + actualEnd + "/" + contentLength);
-            applySafePreviewHeaders(builder, mediaType);
+            applySafePreviewHeaders(httpResponse, mediaType);
             return builder.body(partialResource);
         }
 
@@ -110,7 +112,7 @@ public class FileController {
                         ContentDisposition.inline()
                                 .filename(attachment.getOriginalName(), StandardCharsets.UTF_8)
                                 .build().toString());
-        applySafePreviewHeaders(builder, mediaType);
+        applySafePreviewHeaders(httpResponse, mediaType);
         return builder.body(resource);
     }
 
@@ -152,10 +154,10 @@ public class FileController {
         }
     }
 
-    private void applySafePreviewHeaders(ResponseEntity.BodyBuilder builder, MediaType mediaType) {
-        builder.header("X-Content-Type-Options", "nosniff");
+    private void applySafePreviewHeaders(HttpServletResponse httpResponse, MediaType mediaType) {
+        httpResponse.setHeader("X-Content-Type-Options", "nosniff");
         if ("image/svg+xml".equalsIgnoreCase(mediaType.toString())) {
-            builder.header("Content-Security-Policy", "sandbox");
+            httpResponse.setHeader("Content-Security-Policy", "sandbox; frame-ancestors 'none'");
         }
     }
 

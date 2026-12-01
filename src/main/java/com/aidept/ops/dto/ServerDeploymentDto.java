@@ -40,6 +40,7 @@ public record ServerDeploymentDto(
         String startCommand,
 
         @Schema(description = "补充部署说明（日志路径、中间件依赖等）", example = "日志位于 /var/log/rag-hub")
+        @Size(max = 10000, message = "补充部署说明长度不超过10000字符")
         String deployNotes,
 
         @Schema(description = "展示排序权重", example = "10")

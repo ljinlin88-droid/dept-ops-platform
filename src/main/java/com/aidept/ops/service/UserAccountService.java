@@ -17,40 +17,59 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class UserAccountService {
 
+    private static final String UNIFIED_LOGIN_ERROR = "账号或密码错误";
+
     private final SysUserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final LoginAttemptService loginAttemptService;
+    private final String dummyPasswordHash;
 
-    public UserAccountService(SysUserRepository users, PasswordEncoder passwordEncoder) {
+    public UserAccountService(SysUserRepository users,
+                              PasswordEncoder passwordEncoder,
+                              LoginAttemptService loginAttemptService) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.loginAttemptService = loginAttemptService;
+        this.dummyPasswordHash = passwordEncoder.encode("timing-guard-" + UUID.randomUUID());
     }
 
     @Transactional(readOnly = true)
-    public SysUser authenticate(LoginRequest req) {
+    public SysUser authenticate(LoginRequest req, String clientIp) {
         String uname = req.username().trim();
-        SysUser user = users.findByUsernameIgnoreCase(uname)
-                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "账号或密码错误"));
-        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "账号或密码错误");
+        loginAttemptService.checkAllowed(uname, clientIp);
+
+        Optional<SysUser> opt = users.findByUsernameIgnoreCase(uname);
+        String hashToVerify = opt.map(SysUser::getPasswordHash).orElse(dummyPasswordHash);
+        boolean passwordMatched = passwordEncoder.matches(req.password(), hashToVerify);
+
+        if (opt.isEmpty() || !passwordMatched || !opt.get().isEnabled()) {
+            loginAttemptService.recordFailure(uname, clientIp);
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, UNIFIED_LOGIN_ERROR);
         }
-        if (!user.isEnabled()) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "该账号已被停用，请联系 Boss 恢复");
-        }
-        return user;
+
+        loginAttemptService.recordSuccess(uname, clientIp);
+        return opt.get();
     }
 
     @Transactional
-    public void changeOwnPassword(Long userId, ChangePasswordRequest req) {
+    public SysUser changeOwnPassword(Long userId, ChangePasswordRequest req) {
         SysUser user = findOrThrow(userId);
         if (!passwordEncoder.matches(req.oldPassword(), user.getPasswordHash())) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "原密码输入不正确");
         }
+        if (Objects.equals(req.oldPassword(), req.newPassword())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "新密码不能与原密码相同");
+        }
         user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
-        users.save(user);
+        user.setMustChangePassword(Boolean.FALSE);
+        user.incrementTokenVersion();
+        return users.save(user);
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +91,8 @@ public class UserAccountService {
         row.setDisplayName(req.displayName().trim());
         row.setRole(req.role());
         row.setEnabled(req.enabled() == null ? Boolean.TRUE : req.enabled());
+        row.setMustChangePassword(Boolean.TRUE);
+        row.setTokenVersion(0L);
         return UserResponse.of(users.save(row));
     }
 
@@ -88,6 +109,11 @@ public class UserAccountService {
             throw new BusinessException(HttpStatus.CONFLICT, "系统必须至少保留一个启用状态的 Boss 账号");
         }
 
+        boolean invalidateExistingSessions = false;
+        if (!Boolean.TRUE.equals(req.enabled()) || target.getRole() != req.role()) {
+            invalidateExistingSessions = true;
+        }
+
         target.setDisplayName(req.displayName().trim());
         target.setRole(req.role());
         target.setEnabled(req.enabled());
@@ -97,6 +123,12 @@ public class UserAccountService {
                 throw new BusinessException(HttpStatus.BAD_REQUEST, "重置密码长度不能少于 6 位");
             }
             target.setPasswordHash(passwordEncoder.encode(req.password()));
+            target.setMustChangePassword(Boolean.TRUE);
+            invalidateExistingSessions = true;
+        }
+
+        if (invalidateExistingSessions) {
+            target.incrementTokenVersion();
         }
         return UserResponse.of(users.save(target));
     }

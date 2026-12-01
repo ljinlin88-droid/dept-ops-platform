@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 public final class AuthContext {
 
     public static final String SESSION_USER_ID = "OPS_AUTH_USER_ID";
+    public static final String SESSION_TOKEN_VERSION = "OPS_AUTH_TOKEN_VERSION";
     public static final String REQUEST_CURRENT_USER = "OPS_CURRENT_USER";
 
     private AuthContext() {

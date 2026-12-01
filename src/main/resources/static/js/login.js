@@ -1,4 +1,4 @@
-import { api } from './api.js?v=20261201';
+import { api } from './api.js?v=20261202';
 
 const form = document.getElementById('loginForm');
 const usernameInput = document.getElementById('loginUsername');
@@ -24,15 +24,6 @@ function hideError() {
   errorBox.textContent = '';
   errorBox.classList.add('hidden');
 }
-
-document.querySelectorAll('[data-fill-user]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    hideError();
-    usernameInput.value = btn.dataset.fillUser || '';
-    passwordInput.value = btn.dataset.fillPass || '';
-    submitBtn.focus();
-  });
-});
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -30,6 +30,7 @@ public record ManagedSystemDetailResponse(
         @Schema(description = "代码仓库地址") String repoUrl,
         @Schema(description = "服务器与部署信息列表") List<ServerDeploymentDto> deployments,
         @Schema(description = "创建时间") LocalDateTime createdAt,
-        @Schema(description = "更新时间") LocalDateTime updatedAt
+        @Schema(description = "更新时间") LocalDateTime updatedAt,
+        @Schema(description = "乐观锁版本号") Long version
 ) {
 }

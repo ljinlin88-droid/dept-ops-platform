@@ -34,6 +34,7 @@ public record ManagedSystemRequest(
 
         @Schema(description = "功能描述", example = "接入部门核心系统告警日志，提供自动聚类、根因排查与历史工单检索能力。")
         @NotBlank(message = "功能描述不能为空")
+        @Size(max = 20000, message = "功能描述长度不超过20000字符")
         String description,
 
         @Schema(description = "宣传视频来源类型：NONE(暂不配置) / LINK(视频链接) / UPLOAD(本地上传)", example = "NONE")
@@ -80,6 +81,9 @@ public record ManagedSystemRequest(
 
         @Schema(description = "服务器与部署信息列表")
         @Valid
-        List<@NotNull(message = "服务器部署节点不能为空") @Valid ServerDeploymentDto> deployments
+        List<@NotNull(message = "服务器部署节点不能为空") @Valid ServerDeploymentDto> deployments,
+
+        @Schema(description = "乐观锁版本号（更新系统时传入，版本不一致将返回409防止并发覆盖）")
+        Long version
 ) {
 }

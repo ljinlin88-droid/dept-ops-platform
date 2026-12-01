@@ -44,6 +44,12 @@ public class SysUser {
     @Column(name = "enabled", nullable = false)
     private Boolean enabled = Boolean.TRUE;
 
+    @Column(name = "must_change_password", nullable = false)
+    private Boolean mustChangePassword = Boolean.FALSE;
+
+    @Column(name = "token_version", nullable = false)
+    private Long tokenVersion = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -57,6 +63,12 @@ public class SysUser {
         this.updatedAt = now;
         if (this.enabled == null) {
             this.enabled = Boolean.TRUE;
+        }
+        if (this.mustChangePassword == null) {
+            this.mustChangePassword = Boolean.FALSE;
+        }
+        if (this.tokenVersion == null) {
+            this.tokenVersion = 0L;
         }
     }
 
@@ -115,6 +127,30 @@ public class SysUser {
 
     public boolean isEnabled() {
         return Boolean.TRUE.equals(this.enabled);
+    }
+
+    public Boolean getMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(Boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public boolean isMustChangePassword() {
+        return Boolean.TRUE.equals(this.mustChangePassword);
+    }
+
+    public Long getTokenVersion() {
+        return tokenVersion == null ? 0L : tokenVersion;
+    }
+
+    public void setTokenVersion(Long tokenVersion) {
+        this.tokenVersion = tokenVersion == null ? 0L : tokenVersion;
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion = getTokenVersion() + 1L;
     }
 
     public LocalDateTime getCreatedAt() {

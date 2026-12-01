@@ -2,6 +2,8 @@ package com.aidept.ops.controller;
 
 import com.aidept.ops.common.ApiResponse;
 import com.aidept.ops.config.AuthContext;
+import com.aidept.ops.config.security.PublicApi;
+import com.aidept.ops.config.security.SelfService;
 import com.aidept.ops.dto.ChangePasswordRequest;
 import com.aidept.ops.dto.LoginRequest;
 import com.aidept.ops.dto.UserResponse;
@@ -29,19 +31,22 @@ public class AuthController {
         this.accountService = accountService;
     }
 
+    @PublicApi
     @Operation(summary = "账号密码登录（成功后写入 HttpOnly 会话 Cookie）")
     @PostMapping("/login")
     public ApiResponse<UserResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest httpReq) {
-        SysUser account = accountService.authenticate(req);
+        SysUser account = accountService.authenticate(req, resolveClientIp(httpReq));
         HttpSession existing = httpReq.getSession(false);
         if (existing != null) {
             existing.invalidate();
         }
         HttpSession fresh = httpReq.getSession(true);
         fresh.setAttribute(AuthContext.SESSION_USER_ID, account.getId());
+        fresh.setAttribute(AuthContext.SESSION_TOKEN_VERSION, account.getTokenVersion());
         return ApiResponse.ok(UserResponse.of(account));
     }
 
+    @PublicApi
     @Operation(summary = "退出登录并销毁当前会话")
     @PostMapping("/logout")
     public ApiResponse<Void> logout(HttpServletRequest httpReq) {
@@ -52,18 +57,32 @@ public class AuthController {
         return ApiResponse.ok();
     }
 
+    @SelfService
     @Operation(summary = "查询当前登录用户信息与角色权限")
     @GetMapping("/me")
     public ApiResponse<UserResponse> currentProfile(HttpServletRequest httpReq) {
         return ApiResponse.ok(UserResponse.of(AuthContext.requireCurrentUser(httpReq)));
     }
 
-    @Operation(summary = "修改当前登录账号的密码")
+    @SelfService
+    @Operation(summary = "修改当前登录账号的密码（同步使该账号在其他设备的旧会话失效）")
     @PostMapping("/change-password")
-    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req,
-                                            HttpServletRequest httpReq) {
+    public ApiResponse<UserResponse> changePassword(@Valid @RequestBody ChangePasswordRequest req,
+                                                    HttpServletRequest httpReq) {
         SysUser current = AuthContext.requireCurrentUser(httpReq);
-        accountService.changeOwnPassword(current.getId(), req);
-        return ApiResponse.ok();
+        SysUser updated = accountService.changeOwnPassword(current.getId(), req);
+        HttpSession existing = httpReq.getSession(false);
+        if (existing != null) {
+            existing.invalidate();
+        }
+        HttpSession fresh = httpReq.getSession(true);
+        fresh.setAttribute(AuthContext.SESSION_USER_ID, updated.getId());
+        fresh.setAttribute(AuthContext.SESSION_TOKEN_VERSION, updated.getTokenVersion());
+        return ApiResponse.ok(UserResponse.of(updated));
+    }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        String remoteAddr = request.getRemoteAddr();
+        return remoteAddr != null && !remoteAddr.isBlank() ? remoteAddr : "unknown";
     }
 }
