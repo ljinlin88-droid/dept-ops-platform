@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -79,6 +80,14 @@ class AuthAndRbacControllerTest {
                                 """))
                 .andExpect(status().isUnauthorized());
 
+        // Unauthenticated root & index page redirect directly to /login.html on the server side
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login.html"));
+        mockMvc.perform(get("/index.html"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login.html"));
+
         // Login page & OpenAPI docs remain publicly accessible
         mockMvc.perform(get("/login.html")).andExpect(status().isOk());
         mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
@@ -94,6 +103,9 @@ class AuthAndRbacControllerTest {
                 .andExpect(jsonPath("$.data.role").value("STAFF"))
                 .andExpect(jsonPath("$.data.canWriteBusiness").value(false))
                 .andExpect(jsonPath("$.data.canManageUsers").value(false));
+
+        // Authenticated user can access index page directly
+        mockMvc.perform(get("/index.html").session(staffSession)).andExpect(status().isOk());
 
         // Read allowed
         mockMvc.perform(get("/api/v1/categories").session(staffSession)).andExpect(status().isOk());

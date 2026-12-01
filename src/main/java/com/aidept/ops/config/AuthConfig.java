@@ -11,9 +11,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class AuthConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
+    private final PageAuthInterceptor pageAuthInterceptor;
 
-    public AuthConfig(AuthInterceptor authInterceptor) {
+    public AuthConfig(AuthInterceptor authInterceptor, PageAuthInterceptor pageAuthInterceptor) {
         this.authInterceptor = authInterceptor;
+        this.pageAuthInterceptor = pageAuthInterceptor;
     }
 
     @Bean
@@ -23,6 +25,8 @@ public class AuthConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(pageAuthInterceptor)
+                .addPathPatterns("/", "/index.html");
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/v1/**")
                 .excludePathPatterns("/api/v1/auth/login", "/api/v1/auth/logout");

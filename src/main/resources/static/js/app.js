@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api } from './api.js?v=20261201';
 import {
   escapeHtml,
   isSafeHttpUrl,
@@ -8,7 +8,7 @@ import {
   isImageAttachment,
   showToast,
   copyToClipboard
-} from './utils.js';
+} from './utils.js?v=20261201';
 
 const state = {
   currentUser: null,

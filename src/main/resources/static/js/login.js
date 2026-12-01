@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api } from './api.js?v=20261201';
 
 const form = document.getElementById('loginForm');
 const usernameInput = document.getElementById('loginUsername');
