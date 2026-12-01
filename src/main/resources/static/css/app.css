@@ -1408,6 +1408,84 @@ a:hover {
   background: var(--danger);
 }
 
+/* Auth & User Profile Controls */
+.user-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+}
+
+.user-bar-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.role-BOSS {
+  background: #1D5BFF;
+  color: #FFFFFF;
+}
+
+.role-ADMIN {
+  background: #ECFDF3;
+  color: #15803D;
+  border: 1px solid #BBF7D0;
+}
+
+.role-STAFF {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #CBD5E1;
+}
+
+.modal-lg {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.user-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.user-form-grid input,
+.user-form-grid select {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--bg-surface);
+}
+
+.user-disabled-badge {
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 /* Responsive */
 .sidebar-backdrop {
   position: fixed;

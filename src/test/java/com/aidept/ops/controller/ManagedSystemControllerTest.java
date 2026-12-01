@@ -4,6 +4,7 @@ import com.aidept.ops.config.StorageProperties;
 import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.entity.SystemCategory;
 import com.aidept.ops.repository.ManagedSystemRepository;
+import com.aidept.ops.repository.SysUserRepository;
 import com.aidept.ops.repository.SystemAttachmentRepository;
 import com.aidept.ops.repository.SystemCategoryRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,7 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -55,7 +58,14 @@ class ManagedSystemControllerTest {
     @Autowired
     private StorageProperties storageProperties;
 
+    @Autowired
+    private SysUserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     private SystemCategory category;
+    private MockHttpSession session;
 
     @BeforeEach
     void setUp() {
@@ -68,6 +78,7 @@ class ManagedSystemControllerTest {
         cat.setCode("LLM_AGENT");
         cat.setSortOrder(10);
         category = categoryRepository.save(cat);
+        session = TestAuthSupport.bossSession(userRepository, passwordEncoder);
     }
 
     @Test
@@ -125,7 +136,7 @@ class ManagedSystemControllerTest {
                 }
                 """.formatted(category.getId(), videoId, pptId, archId);
 
-        MvcResult createRes = mockMvc.perform(post("/api/v1/systems")
+        MvcResult createRes = mockMvc.perform(post("/api/v1/systems").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createPayload))
                 .andExpect(status().isCreated())
@@ -140,7 +151,7 @@ class ManagedSystemControllerTest {
         long sysId = objectMapper.readTree(createRes.getResponse().getContentAsString()).path("data").path("id").asLong();
 
         // Search by child deployment IP -> distinct single result
-        mockMvc.perform(get("/api/v1/systems").param("keyword", "10.20.2.20"))
+        mockMvc.perform(get("/api/v1/systems").session(session).param("keyword", "10.20.2.20"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].id").value(sysId))
@@ -150,7 +161,7 @@ class ManagedSystemControllerTest {
                 .andExpect(jsonPath("$.data[0].architectureCount").value(1));
 
         // Search by name with 2 deployments -> must still be 1 distinct result
-        mockMvc.perform(get("/api/v1/systems")
+        mockMvc.perform(get("/api/v1/systems").session(session)
                         .param("categoryId", String.valueOf(category.getId()))
                         .param("status", "RUNNING")
                         .param("keyword", "知识库"))
@@ -186,7 +197,7 @@ class ManagedSystemControllerTest {
                 }
                 """.formatted(category.getId(), archId);
 
-        mockMvc.perform(put("/api/v1/systems/" + sysId)
+        mockMvc.perform(put("/api/v1/systems/" + sysId).session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updatePayload))
                 .andExpect(status().isOk())
@@ -204,11 +215,11 @@ class ManagedSystemControllerTest {
         assertThat(Files.exists(archPath)).isTrue();
 
         // Delete system -> remaining architecture file must also be removed from disk
-        mockMvc.perform(delete("/api/v1/systems/" + sysId))
+        mockMvc.perform(delete("/api/v1/systems/" + sysId).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
 
-        mockMvc.perform(get("/api/v1/systems/" + sysId))
+        mockMvc.perform(get("/api/v1/systems/" + sysId).session(session))
                 .andExpect(status().isNotFound());
         assertThat(Files.exists(archPath)).isFalse();
     }
@@ -228,7 +239,7 @@ class ManagedSystemControllerTest {
                 }
                 """.formatted(category.getId());
 
-        mockMvc.perform(post("/api/v1/systems")
+        mockMvc.perform(post("/api/v1/systems").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(badPayload))
                 .andExpect(status().isBadRequest())
@@ -248,7 +259,7 @@ class ManagedSystemControllerTest {
                 }
                 """.formatted(category.getId());
 
-        mockMvc.perform(post("/api/v1/systems")
+        mockMvc.perform(post("/api/v1/systems").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(hostlessAndNullDeploy))
                 .andExpect(status().isBadRequest())
@@ -274,7 +285,7 @@ class ManagedSystemControllerTest {
                 }
                 """.formatted(category.getId(), pptId);
 
-        mockMvc.perform(post("/api/v1/systems")
+        mockMvc.perform(post("/api/v1/systems").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mismatchPayload))
                 .andExpect(status().isBadRequest())
@@ -294,7 +305,7 @@ class ManagedSystemControllerTest {
                 }
                 """.formatted(category.getId(), archId);
 
-        mockMvc.perform(post("/api/v1/systems")
+        mockMvc.perform(post("/api/v1/systems").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(sysAPayload))
                 .andExpect(status().isCreated());
@@ -313,7 +324,7 @@ class ManagedSystemControllerTest {
                 }
                 """.formatted(category.getId(), archId);
 
-        mockMvc.perform(post("/api/v1/systems")
+        mockMvc.perform(post("/api/v1/systems").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(sysBPayload))
                 .andExpect(status().isConflict())
@@ -324,7 +335,8 @@ class ManagedSystemControllerTest {
         MockMultipartFile file = new MockMultipartFile("file", name, contentType, content.getBytes(StandardCharsets.UTF_8));
         MvcResult res = mockMvc.perform(multipart("/api/v1/files/upload")
                         .file(file)
-                        .param("bizType", bizType))
+                        .param("bizType", bizType)
+                        .session(session))
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode root = objectMapper.readTree(res.getResponse().getContentAsString());

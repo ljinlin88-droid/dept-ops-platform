@@ -7,6 +7,7 @@ import com.aidept.ops.entity.ManagedSystem;
 import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.entity.SystemCategory;
 import com.aidept.ops.repository.ManagedSystemRepository;
+import com.aidept.ops.repository.SysUserRepository;
 import com.aidept.ops.repository.SystemAttachmentRepository;
 import com.aidept.ops.repository.SystemCategoryRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,7 +18,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -57,11 +60,20 @@ class FileControllerTest {
     @Autowired
     private StorageProperties storageProperties;
 
+    @Autowired
+    private SysUserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private MockHttpSession session;
+
     @BeforeEach
     void setUp() {
         attachmentRepository.deleteAll();
         systemRepository.deleteAll();
         categoryRepository.deleteAll();
+        session = TestAuthSupport.bossSession(userRepository, passwordEncoder);
     }
 
     @Test
@@ -79,7 +91,8 @@ class FileControllerTest {
 
         MvcResult uploadResult = mockMvc.perform(multipart("/api/v1/files/upload")
                         .file(video)
-                        .param("bizType", "PROMO_VIDEO"))
+                        .param("bizType", "PROMO_VIDEO")
+                        .session(session))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.originalName").value("部门宣传片 2026.mp4"))
@@ -97,6 +110,7 @@ class FileControllerTest {
 
         // Preview with HTTP Range header -> 206 Partial Content
         MvcResult rangeResult = mockMvc.perform(get("/api/v1/files/" + id + "/preview")
+                        .session(session)
                         .header(HttpHeaders.RANGE, "bytes=0-15"))
                 .andExpect(status().isPartialContent())
                 .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
@@ -105,7 +119,7 @@ class FileControllerTest {
         assertThat(rangeResult.getResponse().getContentAsByteArray()).hasSize(16);
 
         // Download preserves UTF-8 Chinese filename
-        MvcResult downloadResult = mockMvc.perform(get("/api/v1/files/" + id + "/download"))
+        MvcResult downloadResult = mockMvc.perform(get("/api/v1/files/" + id + "/download").session(session))
                 .andExpect(status().isOk())
                 .andReturn();
         String disposition = downloadResult.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION);
@@ -114,7 +128,7 @@ class FileControllerTest {
         assertThat(downloadResult.getResponse().getContentAsByteArray()).isEqualTo(payload);
 
         // Delete cleans up DB and disk
-        mockMvc.perform(delete("/api/v1/files/" + id))
+        mockMvc.perform(delete("/api/v1/files/" + id).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
 
@@ -129,7 +143,8 @@ class FileControllerTest {
         );
         mockMvc.perform(multipart("/api/v1/files/upload")
                         .file(shellScript)
-                        .param("bizType", "PPT"))
+                        .param("bizType", "PPT")
+                        .session(session))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
@@ -138,7 +153,8 @@ class FileControllerTest {
         );
         mockMvc.perform(multipart("/api/v1/files/upload")
                         .file(emptyImg)
-                        .param("bizType", "ARCHITECTURE"))
+                        .param("bizType", "ARCHITECTURE")
+                        .session(session))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
     }
@@ -153,7 +169,8 @@ class FileControllerTest {
         );
         MvcResult result = mockMvc.perform(multipart("/api/v1/files/upload")
                         .file(img)
-                        .param("bizType", "ARCHITECTURE"))
+                        .param("bizType", "ARCHITECTURE")
+                        .session(session))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.originalName").value("架构图.png"))
                 .andReturn();
@@ -165,7 +182,7 @@ class FileControllerTest {
         assertThat(resolved.startsWith(root)).isTrue();
         assertThat(entity.getStoredPath()).doesNotContain("..");
 
-        mockMvc.perform(delete("/api/v1/files/" + id)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/files/" + id).session(session)).andExpect(status().isOk());
     }
 
     @Test
@@ -173,21 +190,24 @@ class FileControllerTest {
         MockMultipartFile video = new MockMultipartFile("file", "clip.mp4", "video/mp4", new byte[]{1, 2, 3, 4});
         MvcResult res = mockMvc.perform(multipart("/api/v1/files/upload")
                         .file(video)
-                        .param("bizType", "PROMO_VIDEO"))
+                        .param("bizType", "PROMO_VIDEO")
+                        .session(session))
                 .andExpect(status().isCreated())
                 .andReturn();
         long id = objectMapper.readTree(res.getResponse().getContentAsString()).path("data").path("id").asLong();
 
         mockMvc.perform(get("/api/v1/files/" + id + "/preview")
+                        .session(session)
                         .header(HttpHeaders.RANGE, "bytes=abc-"))
                 .andExpect(status().isRequestedRangeNotSatisfiable());
 
         mockMvc.perform(multipart("/api/v1/files/upload")
-                        .param("bizType", "PPT"))
+                        .param("bizType", "PPT")
+                        .session(session))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
 
-        mockMvc.perform(delete("/api/v1/files/" + id)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/files/" + id).session(session)).andExpect(status().isOk());
     }
 
     @Test
@@ -211,7 +231,8 @@ class FileControllerTest {
         MockMultipartFile video = new MockMultipartFile("file", "bound.mp4", "video/mp4", new byte[]{1, 2, 3, 4});
         MvcResult res = mockMvc.perform(multipart("/api/v1/files/upload")
                         .file(video)
-                        .param("bizType", "PROMO_VIDEO"))
+                        .param("bizType", "PROMO_VIDEO")
+                        .session(session))
                 .andExpect(status().isCreated())
                 .andReturn();
         long id = objectMapper.readTree(res.getResponse().getContentAsString()).path("data").path("id").asLong();
@@ -220,7 +241,7 @@ class FileControllerTest {
         att.setSystem(sys);
         attachmentRepository.saveAndFlush(att);
 
-        mockMvc.perform(delete("/api/v1/files/" + id))
+        mockMvc.perform(delete("/api/v1/files/" + id).session(session))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(409));
 

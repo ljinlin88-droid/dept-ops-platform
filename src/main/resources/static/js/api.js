@@ -17,6 +17,12 @@ async function requestJson(url, options = {}) {
   }
 
   if (!response.ok || (payload && payload.code !== 0)) {
+    if (response.status === 401
+        && !url.startsWith('/api/v1/auth/login')
+        && !window.location.pathname.endsWith('/login.html')
+        && !window.location.pathname.endsWith('/api-docs.html')) {
+      window.location.replace('/login.html');
+    }
     const msg = payload?.message || `请求失败（HTTP ${response.status}）`;
     const err = new Error(msg);
     err.status = response.status;
@@ -27,6 +33,38 @@ async function requestJson(url, options = {}) {
 }
 
 export const api = {
+  login(username, password) {
+    return requestJson('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password })
+    });
+  },
+  logout() {
+    return requestJson('/api/v1/auth/logout', { method: 'POST' });
+  },
+  me() {
+    return requestJson('/api/v1/auth/me');
+  },
+  changePassword(oldPassword, newPassword) {
+    return requestJson('/api/v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ oldPassword, newPassword })
+    });
+  },
+
+  listUsers() {
+    return requestJson('/api/v1/users');
+  },
+  createUser(data) {
+    return requestJson('/api/v1/users', { method: 'POST', body: JSON.stringify(data) });
+  },
+  updateUser(id, data) {
+    return requestJson(`/api/v1/users/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  },
+  deleteUser(id) {
+    return requestJson(`/api/v1/users/${id}`, { method: 'DELETE' });
+  },
+
   listCategories() {
     return requestJson('/api/v1/categories');
   },

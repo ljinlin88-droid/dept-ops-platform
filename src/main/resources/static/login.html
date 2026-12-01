@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>账号登录 · 部门运维系统管理平台</title>
+  <link rel="stylesheet" href="/css/app.css" />
+  <link rel="stylesheet" href="/css/login.css" />
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <section class="login-aside">
+      <div class="login-aside-top">
+        <div class="login-brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 17.5h7M17.5 14v7"/>
+          </svg>
+        </div>
+        <span class="login-org-pill">人工智能事业部</span>
+      </div>
+      <h1>部门运维系统管理平台</h1>
+      <p class="login-lead">集中归档部门长期运维系统的功能说明、宣传视频、汇报 PPT、系统架构图及多环境服务器部署信息，支持日常运维排障与项目交接。</p>
+
+      <div class="role-matrix">
+        <div class="role-matrix-title">内置三级身份权限说明</div>
+        <div class="role-row">
+          <span class="role-chip role-BOSS">Boss</span>
+          <span>全部台账增删改查、分类维护及<strong>人员账号与权限管理</strong></span>
+        </div>
+        <div class="role-row">
+          <span class="role-chip role-ADMIN">管理员</span>
+          <span>录入、编辑、删除被管系统、管理分类及上传交接资料</span>
+        </div>
+        <div class="role-row">
+          <span class="role-chip role-STAFF">普通员工</span>
+          <span>按分类浏览、搜索详情、复制部署命令、看视频与下载 PPT（只读）</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="login-form-pane">
+      <h2>登录系统</h2>
+      <p class="login-form-sub">请使用分配给你的账号和密码登录，页面功能将按身份权限自动匹配。</p>
+
+      <div id="loginError" class="error-banner hidden"></div>
+
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="loginUsername">登录账号</label>
+          <input id="loginUsername" name="username" type="text" autocomplete="username" required placeholder="请输入账号，如 boss / admin / staff" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">登录密码</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="请输入密码" />
+        </div>
+        <button id="btnLoginSubmit" class="btn btn-primary login-submit" type="submit">登录进入平台</button>
+      </form>
+
+      <div class="quick-accounts">
+        <div class="quick-accounts-title">默认体验账号（点击快速填入，登录后可随时修改密码）</div>
+        <div class="quick-btn-grid">
+          <button class="quick-acc-btn" type="button" data-fill-user="boss" data-fill-pass="Boss@2026">
+            <span class="role-chip role-BOSS">Boss</span>
+            <span class="mono">boss</span>
+            <span class="quick-acc-desc">全权限 + 账号管理</span>
+          </button>
+          <button class="quick-acc-btn" type="button" data-fill-user="admin" data-fill-pass="Admin@2026">
+            <span class="role-chip role-ADMIN">管理员</span>
+            <span class="mono">admin</span>
+            <span class="quick-acc-desc">系统与资料增删改</span>
+          </button>
+          <button class="quick-acc-btn" type="button" data-fill-user="staff" data-fill-pass="Staff@2026">
+            <span class="role-chip role-STAFF">普通员工</span>
+            <span class="mono">staff</span>
+            <span class="quick-acc-desc">只读查阅与下载</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="login-foot-links">
+        <a href="/api-docs.html" target="_blank" rel="noopener">查看中文 API 接口文档</a>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

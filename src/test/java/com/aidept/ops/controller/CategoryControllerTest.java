@@ -5,6 +5,7 @@ import com.aidept.ops.common.SystemStatus;
 import com.aidept.ops.entity.ManagedSystem;
 import com.aidept.ops.entity.SystemCategory;
 import com.aidept.ops.repository.ManagedSystemRepository;
+import com.aidept.ops.repository.SysUserRepository;
 import com.aidept.ops.repository.SystemCategoryRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -43,10 +46,19 @@ class CategoryControllerTest {
     @Autowired
     private ManagedSystemRepository systemRepository;
 
+    @Autowired
+    private SysUserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private MockHttpSession session;
+
     @BeforeEach
     void setUp() {
         systemRepository.deleteAll();
         categoryRepository.deleteAll();
+        session = TestAuthSupport.bossSession(userRepository, passwordEncoder);
     }
 
     @Test
@@ -54,7 +66,7 @@ class CategoryControllerTest {
         String body1 = """
                 {"name":"内部效能工具","code":"INTERNAL_TOOLS","description":"研发与运维辅助系统","sortOrder":20}
                 """;
-        MvcResult create1 = mockMvc.perform(post("/api/v1/categories")
+        MvcResult create1 = mockMvc.perform(post("/api/v1/categories").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body1))
                 .andExpect(status().isCreated())
@@ -69,14 +81,14 @@ class CategoryControllerTest {
         String body2 = """
                 {"name":"大模型与智能体","description":"LLM与智能体平台","sortOrder":10}
                 """;
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body2))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.code").isNotEmpty());
 
         // GET should return sorted by sortOrder ASC: [大模型与智能体, 内部效能工具]
-        mockMvc.perform(get("/api/v1/categories"))
+        mockMvc.perform(get("/api/v1/categories").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].name").value("大模型与智能体"))
@@ -87,7 +99,7 @@ class CategoryControllerTest {
         String updateBody = """
                 {"name":"内部运维工具","code":"INTERNAL_TOOLS","description":"更新描述","sortOrder":5}
                 """;
-        mockMvc.perform(put("/api/v1/categories/" + id1)
+        mockMvc.perform(put("/api/v1/categories/" + id1).session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateBody))
                 .andExpect(status().isOk())
@@ -95,7 +107,7 @@ class CategoryControllerTest {
                 .andExpect(jsonPath("$.data.sortOrder").value(5));
 
         // DELETE empty category
-        mockMvc.perform(delete("/api/v1/categories/" + id1))
+        mockMvc.perform(delete("/api/v1/categories/" + id1).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
 
@@ -107,13 +119,13 @@ class CategoryControllerTest {
         String body = """
                 {"name":"视觉与算法服务","code":"CV_ALGO","sortOrder":10}
                 """;
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated());
 
         // Same name
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"视觉与算法服务","code":"CV_ALGO_2","sortOrder":20}
@@ -122,7 +134,7 @@ class CategoryControllerTest {
                 .andExpect(jsonPath("$.code").value(409));
 
         // Same code
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"其他算法服务","code":"CV_ALGO","sortOrder":30}
@@ -133,7 +145,7 @@ class CategoryControllerTest {
 
     @Test
     void testBlankNameReturns400() throws Exception {
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"   ","code":"BLANK_CAT"}
@@ -161,11 +173,11 @@ class CategoryControllerTest {
         sys.setOpsOwner("赵六");
         systemRepository.save(sys);
 
-        mockMvc.perform(get("/api/v1/categories"))
+        mockMvc.perform(get("/api/v1/categories").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].systemCount").value(1));
 
-        mockMvc.perform(delete("/api/v1/categories/" + category.getId()))
+        mockMvc.perform(delete("/api/v1/categories/" + category.getId()).session(session))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(409));
 

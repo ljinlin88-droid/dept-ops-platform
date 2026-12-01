@@ -5,6 +5,7 @@ import com.aidept.ops.common.PromoVideoType;
 import com.aidept.ops.entity.ManagedSystem;
 import com.aidept.ops.entity.SystemAttachment;
 import com.aidept.ops.repository.ManagedSystemRepository;
+import com.aidept.ops.repository.SysUserRepository;
 import com.aidept.ops.repository.SystemAttachmentRepository;
 import com.aidept.ops.repository.SystemCategoryRepository;
 import com.aidept.ops.service.FileStorageService;
@@ -38,6 +39,9 @@ class SeedDataInitializerTest {
     private SystemAttachmentRepository attachmentRepository;
 
     @Autowired
+    private SysUserRepository userRepository;
+
+    @Autowired
     private FileStorageService fileStorageService;
 
     @BeforeEach
@@ -46,12 +50,14 @@ class SeedDataInitializerTest {
         fileStorageService.deleteAttachments(existing);
         systemRepository.deleteAll();
         categoryRepository.deleteAll();
+        userRepository.deleteAll();
     }
 
     @Test
     void testSeedPopulatesDemoDataWithVideoTwoPptsAndNoDeadLinks() throws Exception {
         seedDataInitializer.seedIfEmpty();
 
+        assertThat(userRepository.count()).isEqualTo(3);
         assertThat(categoryRepository.count()).isEqualTo(4);
         assertThat(systemRepository.count()).isEqualTo(4);
 

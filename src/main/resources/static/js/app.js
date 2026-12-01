@@ -11,6 +11,8 @@ import {
 } from './utils.js';
 
 const state = {
+  currentUser: null,
+  users: [],
   categories: [],
   systems: [],
   selectedCategoryId: null,
@@ -30,12 +32,19 @@ const state = {
 };
 
 const els = {
+  appShell: document.getElementById('appShell'),
   sidebar: document.getElementById('sidebar'),
   sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+  sidebarRoleHint: document.getElementById('sidebarRoleHint'),
   btnToggleSidebar: document.getElementById('btnToggleSidebar'),
   globalSearchInput: document.getElementById('globalSearchInput'),
   btnCreateSystem: document.getElementById('btnCreateSystem'),
+  btnManageUsers: document.getElementById('btnManageUsers'),
   btnManageCategories: document.getElementById('btnManageCategories'),
+  currentUserName: document.getElementById('currentUserName'),
+  currentUserRoleBadge: document.getElementById('currentUserRoleBadge'),
+  btnChangePwd: document.getElementById('btnChangePwd'),
+  btnLogout: document.getElementById('btnLogout'),
   categoryNav: document.getElementById('categoryNav'),
   listView: document.getElementById('listView'),
   detailView: document.getElementById('detailView'),
@@ -88,6 +97,29 @@ const els = {
   btnResetCatForm: document.getElementById('btnResetCatForm'),
   categoryManageList: document.getElementById('categoryManageList'),
 
+  userModalOverlay: document.getElementById('userModalOverlay'),
+  btnCloseUserModal: document.getElementById('btnCloseUserModal'),
+  userErrorBanner: document.getElementById('userErrorBanner'),
+  userForm: document.getElementById('userForm'),
+  userEditId: document.getElementById('userEditId'),
+  userUsernameInput: document.getElementById('userUsernameInput'),
+  userDisplayNameInput: document.getElementById('userDisplayNameInput'),
+  userRoleSelect: document.getElementById('userRoleSelect'),
+  userPasswordInput: document.getElementById('userPasswordInput'),
+  userEnabledCheckbox: document.getElementById('userEnabledCheckbox'),
+  btnSaveUser: document.getElementById('btnSaveUser'),
+  btnResetUserForm: document.getElementById('btnResetUserForm'),
+  userManageList: document.getElementById('userManageList'),
+
+  pwdModalOverlay: document.getElementById('pwdModalOverlay'),
+  btnClosePwdModal: document.getElementById('btnClosePwdModal'),
+  btnCancelPwdModal: document.getElementById('btnCancelPwdModal'),
+  pwdForm: document.getElementById('pwdForm'),
+  pwdErrorBanner: document.getElementById('pwdErrorBanner'),
+  oldPwdInput: document.getElementById('oldPwdInput'),
+  newPwdInput: document.getElementById('newPwdInput'),
+  confirmPwdInput: document.getElementById('confirmPwdInput'),
+
   confirmOverlay: document.getElementById('confirmOverlay'),
   confirmTitle: document.getElementById('confirmTitle'),
   confirmMessage: document.getElementById('confirmMessage'),
@@ -106,9 +138,55 @@ const els = {
 
 let searchTimer = null;
 
+function canWrite() {
+  return Boolean(state.currentUser?.canWriteBusiness);
+}
+
+function canManageUsers() {
+  return Boolean(state.currentUser?.canManageUsers);
+}
+
+function roleShortLabel(role) {
+  switch (role) {
+    case 'BOSS': return 'Boss';
+    case 'ADMIN': return '管理员';
+    case 'STAFF': return '员工 · 只读';
+    default: return role || '';
+  }
+}
+
 async function init() {
+  try {
+    state.currentUser = await api.me();
+  } catch {
+    window.location.replace('/login.html');
+    return;
+  }
+
+  applyRolePermissions();
+  els.appShell.classList.remove('hidden');
   bindEvents();
   await refreshAll();
+}
+
+function applyRolePermissions() {
+  const u = state.currentUser;
+  els.currentUserName.textContent = u.displayName || u.username;
+  els.currentUserName.title = `${u.displayName} (${u.username})`;
+  els.currentUserRoleBadge.textContent = roleShortLabel(u.role);
+  els.currentUserRoleBadge.className = `role-chip role-${u.role}`;
+
+  els.btnManageUsers.classList.toggle('hidden', !canManageUsers());
+  els.btnCreateSystem.classList.toggle('hidden', !canWrite());
+  els.btnManageCategories.classList.toggle('hidden', !canWrite());
+
+  if (!canWrite()) {
+    els.sidebarRoleHint.textContent = '当前为普通员工只读账号：可按分类浏览、搜索系统、复制部署命令、播放宣传视频及下载汇报 PPT 与架构图。';
+  } else if (canManageUsers()) {
+    els.sidebarRoleHint.textContent = '当前为 Boss 超级管理员：拥有全部台账增删改查权限，并可在顶部“账号权限”中维护管理员和员工账号。';
+  } else {
+    els.sidebarRoleHint.textContent = '当前为运维管理员：可录入、编辑、删除被管系统、维护分类与上传交接资料。';
+  }
 }
 
 function bindEvents() {
@@ -139,6 +217,30 @@ function bindEvents() {
 
   // Primary create CTA
   els.btnCreateSystem.addEventListener('click', () => openSystemDrawer(null));
+
+  // Auth & User Management controls
+  els.btnLogout.addEventListener('click', async () => {
+    try {
+      await api.logout();
+    } finally {
+      window.location.replace('/login.html');
+    }
+  });
+  els.btnChangePwd.addEventListener('click', openPwdModal);
+  els.btnClosePwdModal.addEventListener('click', closePwdModal);
+  els.btnCancelPwdModal.addEventListener('click', closePwdModal);
+  els.pwdModalOverlay.addEventListener('click', (e) => {
+    if (e.target === els.pwdModalOverlay) closePwdModal();
+  });
+  els.pwdForm.addEventListener('submit', handleChangePassword);
+
+  els.btnManageUsers.addEventListener('click', openUserModal);
+  els.btnCloseUserModal.addEventListener('click', closeUserModal);
+  els.userModalOverlay.addEventListener('click', (e) => {
+    if (e.target === els.userModalOverlay) closeUserModal();
+  });
+  els.userForm.addEventListener('submit', handleSaveUser);
+  els.btnResetUserForm.addEventListener('click', resetUserForm);
 
   // Drawer actions
   els.btnCloseDrawer.addEventListener('click', () => closeSystemDrawer(true));
@@ -197,6 +299,8 @@ function bindEvents() {
     if (e.key !== 'Escape') return;
     if (!els.lightboxOverlay.classList.contains('hidden')) return closeLightbox();
     if (!els.confirmOverlay.classList.contains('hidden')) return closeConfirm();
+    if (!els.pwdModalOverlay.classList.contains('hidden')) return closePwdModal();
+    if (!els.userModalOverlay.classList.contains('hidden')) return closeUserModal();
     if (!els.categoryModalOverlay.classList.contains('hidden')) return closeCategoryModal();
     if (!els.drawerOverlay.classList.contains('hidden')) return closeSystemDrawer(true);
   });
@@ -307,8 +411,10 @@ function renderSystemTable() {
     els.emptyState.classList.remove('hidden');
     const isFiltered = Boolean(state.keyword || state.selectedStatus || state.selectedCategoryId);
     els.emptyState.innerHTML = isFiltered
-      ? `<h3>没有匹配的系统记录</h3><p>当前筛选条件下未找到结果，你可以清空筛选或直接录入新系统。</p><button class="btn btn-secondary btn-sm" id="btnResetFilters" type="button">重置筛选</button>`
-      : `<h3>暂未录入任何运维系统</h3><p>点击右上角“录入系统”添加第一套长期运维系统的档案与部署信息。</p><button class="btn btn-primary btn-sm" id="btnEmptyCreate" type="button">立即录入系统</button>`;
+      ? `<h3>没有匹配的系统记录</h3><p>当前筛选条件下未找到结果，你可以清空筛选条件重试。</p><button class="btn btn-secondary btn-sm" id="btnResetFilters" type="button">重置筛选</button>`
+      : (canWrite()
+        ? `<h3>暂未录入任何运维系统</h3><p>点击右上角“录入系统”添加第一套长期运维系统的档案与部署信息。</p><button class="btn btn-primary btn-sm" id="btnEmptyCreate" type="button">立即录入系统</button>`
+        : `<h3>暂未录入任何运维系统</h3><p>管理员录入部门运维系统后，可在此集中查阅与下载交接资料。</p>`);
 
     document.getElementById('btnResetFilters')?.addEventListener('click', async () => {
       state.selectedCategoryId = null;
@@ -356,8 +462,10 @@ function renderSystemTable() {
       <td onclick="event.stopPropagation()">
         <div class="row-actions">
           <button class="btn btn-ghost btn-sm" data-action="view" data-id="${sys.id}" type="button">查看</button>
-          <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${sys.id}" type="button">编辑</button>
-          <button class="btn btn-danger-ghost btn-sm" data-action="delete" data-id="${sys.id}" data-name="${escapeHtml(sys.name)}" type="button">删除</button>
+          ${canWrite() ? `
+            <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${sys.id}" type="button">编辑</button>
+            <button class="btn btn-danger-ghost btn-sm" data-action="delete" data-id="${sys.id}" data-name="${escapeHtml(sys.name)}" type="button">删除</button>
+          ` : ''}
         </div>
       </td>
     </tr>
@@ -509,10 +617,12 @@ function renderDetailView(sys) {
   els.detailView.innerHTML = `
     <div class="detail-topbar">
       <button id="btnBackToList" class="btn btn-secondary btn-sm" type="button">← 返回台账列表</button>
-      <div class="detail-actions">
-        <button id="btnDetailEdit" class="btn btn-primary btn-sm" type="button">编辑档案</button>
-        <button id="btnDetailDelete" class="btn btn-danger-ghost btn-sm" type="button">删除系统</button>
-      </div>
+      ${canWrite() ? `
+        <div class="detail-actions">
+          <button id="btnDetailEdit" class="btn btn-primary btn-sm" type="button">编辑档案</button>
+          <button id="btnDetailDelete" class="btn btn-danger-ghost btn-sm" type="button">删除系统</button>
+        </div>
+      ` : '<span class="role-chip role-STAFF">只读查阅模式</span>'}
     </div>
 
     <div class="dossier-header">
@@ -577,8 +687,8 @@ function renderDetailView(sys) {
   `;
 
   document.getElementById('btnBackToList').addEventListener('click', showListView);
-  document.getElementById('btnDetailEdit').addEventListener('click', () => openSystemDrawer(sys.id));
-  document.getElementById('btnDetailDelete').addEventListener('click', () => promptDeleteSystem(sys.id, sys.name));
+  document.getElementById('btnDetailEdit')?.addEventListener('click', () => openSystemDrawer(sys.id));
+  document.getElementById('btnDetailDelete')?.addEventListener('click', () => promptDeleteSystem(sys.id, sys.name));
 
   els.detailView.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', () => copyToClipboard(btn.dataset.copy, btn.dataset.copyLabel || '内容'));
@@ -1141,6 +1251,215 @@ async function handleSaveCategory(e) {
     }
   } catch (err) {
     showCatError(err.message);
+  }
+}
+
+/* ==================== Boss User & Role Management Modal ==================== */
+
+async function openUserModal() {
+  if (!canManageUsers()) return;
+  hideUserError();
+  resetUserForm();
+  els.userModalOverlay.classList.remove('hidden');
+  await loadUsers();
+  els.userUsernameInput.focus();
+}
+
+function closeUserModal() {
+  els.userModalOverlay.classList.add('hidden');
+}
+
+function showUserError(msg) {
+  els.userErrorBanner.textContent = msg;
+  els.userErrorBanner.classList.remove('hidden');
+}
+
+function hideUserError() {
+  els.userErrorBanner.textContent = '';
+  els.userErrorBanner.classList.add('hidden');
+}
+
+function resetUserForm() {
+  els.userEditId.value = '';
+  els.userUsernameInput.value = '';
+  els.userUsernameInput.disabled = false;
+  els.userDisplayNameInput.value = '';
+  els.userRoleSelect.value = 'STAFF';
+  els.userPasswordInput.value = '';
+  els.userPasswordInput.placeholder = '初始密码 *（至少 6 位）';
+  els.userEnabledCheckbox.checked = true;
+  els.btnSaveUser.textContent = '添加账号';
+  els.btnResetUserForm.classList.add('hidden');
+}
+
+async function loadUsers() {
+  try {
+    state.users = await api.listUsers();
+    renderUserManageList();
+  } catch (err) {
+    showUserError(err.message);
+  }
+}
+
+function renderUserManageList() {
+  if (!state.users.length) {
+    els.userManageList.innerHTML = '<p class="muted-note">暂无用户记录。</p>';
+    return;
+  }
+  els.userManageList.innerHTML = state.users.map((u) => {
+    const isMe = state.currentUser && u.id === state.currentUser.id;
+    return `
+      <div class="cat-manage-row">
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:600;">
+            <span>${escapeHtml(u.displayName)}</span>
+            <span class="code-tag">${escapeHtml(u.username)}</span>
+            <span class="role-chip role-${escapeHtml(u.role)}">${escapeHtml(roleShortLabel(u.role))}</span>
+            ${isMe ? '<span class="code-tag" style="color:var(--accent);border-color:#C7D9FF;">当前账号</span>' : ''}
+            ${!u.enabled ? '<span class="user-disabled-badge">已停用</span>' : ''}
+          </div>
+          <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">创建于 ${formatDateTime(u.createdAt)}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="btn btn-ghost btn-sm" data-user-edit="${u.id}" type="button">编辑</button>
+          ${!isMe ? `<button class="btn btn-danger-ghost btn-sm" data-user-del="${u.id}" data-user-name="${escapeHtml(u.displayName)}" type="button">删除</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  els.userManageList.querySelectorAll('[data-user-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = state.users.find((u) => u.id === Number(btn.dataset.userEdit));
+      if (!target) return;
+      hideUserError();
+      els.userEditId.value = String(target.id);
+      els.userUsernameInput.value = target.username;
+      els.userUsernameInput.disabled = true;
+      els.userDisplayNameInput.value = target.displayName;
+      els.userRoleSelect.value = target.role;
+      els.userPasswordInput.value = '';
+      els.userPasswordInput.placeholder = '重置新密码（留空表示不修改）';
+      els.userEnabledCheckbox.checked = Boolean(target.enabled);
+      els.btnSaveUser.textContent = '保存修改';
+      els.btnResetUserForm.classList.remove('hidden');
+      els.userDisplayNameInput.focus();
+    });
+  });
+
+  els.userManageList.querySelectorAll('[data-user-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.userDel);
+      const name = btn.dataset.userName;
+      openConfirm(
+        '删除用户账号',
+        `确定要删除账号“${name}”吗？删除后该用户将立即无法登录平台。`,
+        async () => {
+          hideUserError();
+          try {
+            await api.deleteUser(id);
+            if (els.userEditId.value === String(id)) {
+              resetUserForm();
+            }
+            showToast(`已删除账号“${name}”`);
+            await loadUsers();
+          } catch (err) {
+            showUserError(err.message);
+          }
+        }
+      );
+    });
+  });
+}
+
+async function handleSaveUser(e) {
+  e.preventDefault();
+  hideUserError();
+
+  const editId = els.userEditId.value ? Number(els.userEditId.value) : null;
+  const username = els.userUsernameInput.value.trim();
+  const displayName = els.userDisplayNameInput.value.trim();
+  const role = els.userRoleSelect.value;
+  const password = els.userPasswordInput.value;
+  const enabled = els.userEnabledCheckbox.checked;
+
+  if (!editId && !username) return showUserError('请填写登录账号');
+  if (!displayName) return showUserError('请填写显示姓名');
+  if (!editId && (!password || password.length < 6)) return showUserError('新增账号必须设置至少 6 位初始密码');
+  if (editId && password && password.length < 6) return showUserError('重置密码长度不能少于 6 位');
+
+  els.btnSaveUser.disabled = true;
+  try {
+    if (editId) {
+      await api.updateUser(editId, {
+        displayName,
+        role,
+        enabled,
+        password: password || null
+      });
+      showToast('账号信息已更新');
+      if (state.currentUser && editId === state.currentUser.id) {
+        state.currentUser = await api.me();
+        applyRolePermissions();
+      }
+    } else {
+      await api.createUser({ username, password, displayName, role, enabled });
+      showToast('已新增账号');
+    }
+    resetUserForm();
+    await loadUsers();
+  } catch (err) {
+    showUserError(err.message);
+  } finally {
+    els.btnSaveUser.disabled = false;
+  }
+}
+
+/* ==================== Self Change Password Modal ==================== */
+
+function openPwdModal() {
+  els.pwdForm.reset();
+  els.pwdErrorBanner.textContent = '';
+  els.pwdErrorBanner.classList.add('hidden');
+  els.pwdModalOverlay.classList.remove('hidden');
+  els.oldPwdInput.focus();
+}
+
+function closePwdModal() {
+  els.pwdModalOverlay.classList.add('hidden');
+}
+
+async function handleChangePassword(e) {
+  e.preventDefault();
+  els.pwdErrorBanner.classList.add('hidden');
+
+  const oldPwd = els.oldPwdInput.value;
+  const newPwd = els.newPwdInput.value;
+  const confirmPwd = els.confirmPwdInput.value;
+
+  if (!oldPwd || !newPwd) {
+    els.pwdErrorBanner.textContent = '请填写原密码和新密码';
+    els.pwdErrorBanner.classList.remove('hidden');
+    return;
+  }
+  if (newPwd.length < 6) {
+    els.pwdErrorBanner.textContent = '新密码长度不能少于 6 位';
+    els.pwdErrorBanner.classList.remove('hidden');
+    return;
+  }
+  if (newPwd !== confirmPwd) {
+    els.pwdErrorBanner.textContent = '两次输入的新密码不一致';
+    els.pwdErrorBanner.classList.remove('hidden');
+    return;
+  }
+
+  try {
+    await api.changePassword(oldPwd, newPwd);
+    closePwdModal();
+    showToast('密码修改成功');
+  } catch (err) {
+    els.pwdErrorBanner.textContent = err.message;
+    els.pwdErrorBanner.classList.remove('hidden');
   }
 }
 

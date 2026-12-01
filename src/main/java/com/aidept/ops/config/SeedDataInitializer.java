@@ -3,10 +3,13 @@ package com.aidept.ops.config;
 import com.aidept.ops.common.AttachmentBizType;
 import com.aidept.ops.common.PromoVideoType;
 import com.aidept.ops.common.SystemStatus;
+import com.aidept.ops.common.UserRole;
 import com.aidept.ops.entity.ManagedSystem;
 import com.aidept.ops.entity.ServerDeployment;
+import com.aidept.ops.entity.SysUser;
 import com.aidept.ops.entity.SystemCategory;
 import com.aidept.ops.repository.ManagedSystemRepository;
+import com.aidept.ops.repository.SysUserRepository;
 import com.aidept.ops.repository.SystemCategoryRepository;
 import com.aidept.ops.service.FileStorageService;
 import org.slf4j.Logger;
@@ -15,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -33,17 +37,23 @@ public class SeedDataInitializer implements ApplicationRunner {
 
     private final SystemCategoryRepository categoryRepository;
     private final ManagedSystemRepository systemRepository;
+    private final SysUserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
     private final TransactionTemplate transactionTemplate;
     private final boolean seedEnabled;
 
     public SeedDataInitializer(SystemCategoryRepository categoryRepository,
                                ManagedSystemRepository systemRepository,
+                               SysUserRepository userRepository,
+                               PasswordEncoder passwordEncoder,
                                FileStorageService fileStorageService,
                                TransactionTemplate transactionTemplate,
                                @Value("${app.seed.enabled:true}") boolean seedEnabled) {
         this.categoryRepository = categoryRepository;
         this.systemRepository = systemRepository;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
         this.fileStorageService = fileStorageService;
         this.transactionTemplate = transactionTemplate;
         this.seedEnabled = seedEnabled;
@@ -51,14 +61,39 @@ public class SeedDataInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!seedEnabled) {
-            return;
-        }
-        seedIfEmpty();
+        transactionTemplate.executeWithoutResult(status -> {
+            seedDefaultUsersIfEmpty();
+            if (seedEnabled) {
+                doSeedIfEmpty();
+            }
+        });
     }
 
     public void seedIfEmpty() {
-        transactionTemplate.executeWithoutResult(status -> doSeedIfEmpty());
+        transactionTemplate.executeWithoutResult(status -> {
+            seedDefaultUsersIfEmpty();
+            doSeedIfEmpty();
+        });
+    }
+
+    private void seedDefaultUsersIfEmpty() {
+        if (userRepository.count() > 0) {
+            return;
+        }
+        createSeedUser("boss", "Boss@2026", "事业部负责人（Boss）", UserRole.BOSS);
+        createSeedUser("admin", "Admin@2026", "运维管理员", UserRole.ADMIN);
+        createSeedUser("staff", "Staff@2026", "部门员工", UserRole.STAFF);
+        log.info("Default accounts initialized: boss / admin / staff.");
+    }
+
+    private void createSeedUser(String username, String rawPassword, String displayName, UserRole role) {
+        SysUser user = new SysUser();
+        user.setUsername(username);
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setDisplayName(displayName);
+        user.setRole(role);
+        user.setEnabled(Boolean.TRUE);
+        userRepository.save(user);
     }
 
     private void doSeedIfEmpty() {

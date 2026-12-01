@@ -52,6 +52,15 @@ class MysqlSchemaDdlTest {
                     assertThat(rs.getInt(1)).isEqualTo(1);
                 }
 
+                st.execute("""
+                        INSERT INTO sys_user (username, password_hash, display_name, role, enabled, created_at, updated_at)
+                        VALUES ('boss', '$2a$10$examplehash', '事业部负责人', 'BOSS', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                        """);
+                try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM sys_user WHERE role = 'BOSS'")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getInt(1)).isEqualTo(1);
+                }
+
                 // Verify ON DELETE CASCADE removes child rows
                 st.execute("DELETE FROM managed_system WHERE id = 1");
                 try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM server_deployment")) {

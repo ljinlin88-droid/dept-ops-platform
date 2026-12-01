@@ -19,6 +19,7 @@ const els = {
   sidebarBackdrop: document.getElementById('apiSidebarBackdrop'),
   btnToggleSidebar: document.getElementById('btnToggleApiSidebar'),
   apiVersionBadge: document.getElementById('apiVersionBadge'),
+  apiAuthStatus: document.getElementById('apiAuthStatus'),
   apiSearchInput: document.getElementById('apiSearchInput'),
   endpointTotalBadge: document.getElementById('endpointTotalBadge'),
   apiNavTree: document.getElementById('apiNavTree'),
@@ -26,8 +27,25 @@ const els = {
   apiContent: document.getElementById('apiContent')
 };
 
+async function refreshAuthStatus() {
+  if (!els.apiAuthStatus) return;
+  try {
+    const res = await fetch('/api/v1/auth/me', { headers: { Accept: 'application/json' } });
+    if (res.ok) {
+      const json = await res.json();
+      const u = json.data;
+      els.apiAuthStatus.textContent = `已登录：${u.displayName} (${u.roleLabel})`;
+      els.apiAuthStatus.href = '/';
+      return;
+    }
+  } catch { /* ignore */ }
+  els.apiAuthStatus.textContent = '未登录（点击去登录）';
+  els.apiAuthStatus.href = '/login.html';
+}
+
 async function init() {
   bindEvents();
+  refreshAuthStatus();
   try {
     const res = await fetch('/v3/api-docs', { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`加载接口规范失败（HTTP ${res.status}）`);
@@ -583,6 +601,9 @@ async function executeTryRequest(ep, isMultipart, hasJsonBody) {
       </div>
       ${bodyHtml}
     `;
+    if (ep.path.startsWith('/api/v1/auth/')) {
+      refreshAuthStatus();
+    }
   } catch (err) {
     area.className = 'response-box';
     area.innerHTML = `

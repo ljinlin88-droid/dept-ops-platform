@@ -3,6 +3,41 @@
 
 @baseUrl = http://localhost:8080
 
+### 0. 账号登录（必须先执行登录以获取会话 Cookie）
+# 可选默认账号：boss / Boss@2026（全权限+账号管理）、admin / Admin@2026（增删改）、staff / Staff@2026（只读）
+# curl 示例（保存 Cookie 供后续请求使用）：
+# curl -c cookies.txt -X POST "http://localhost:8080/api/v1/auth/login" \
+#   -H "Content-Type: application/json" \
+#   -d '{"username":"boss","password":"Boss@2026"}'
+# curl -b cookies.txt "http://localhost:8080/api/v1/systems"
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "boss",
+  "password": "Boss@2026"
+}
+
+### 0.1 查看当前登录身份与权限
+GET {{baseUrl}}/api/v1/auth/me
+Accept: application/json
+
+### 0.2 Boss 查看所有用户账号列表（仅 Boss 角色可调用，管理员/员工返回 403）
+GET {{baseUrl}}/api/v1/users
+Accept: application/json
+
+### 0.3 Boss 新增管理员或员工账号
+POST {{baseUrl}}/api/v1/users
+Content-Type: application/json
+
+{
+  "username": "ops_member",
+  "password": "Ops@2026",
+  "displayName": "张运维",
+  "role": "ADMIN",
+  "enabled": true
+}
+
 ### 1. 查询所有系统分类（含各分类下系统数量）
 GET {{baseUrl}}/api/v1/categories
 Accept: application/json

@@ -81,3 +81,17 @@ CREATE TABLE IF NOT EXISTS system_attachment (
         FOREIGN KEY (system_id) REFERENCES managed_system (id)
         ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统附件资源表（宣传视频/汇报PPT/架构图）';
+
+CREATE TABLE IF NOT EXISTS sys_user (
+    id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    username      VARCHAR(64)  NOT NULL COMMENT '登录账号（唯一）',
+    password_hash VARCHAR(128) NOT NULL COMMENT 'BCrypt 加密密码哈希',
+    display_name  VARCHAR(64)  NOT NULL COMMENT '显示姓名',
+    role          VARCHAR(32)  NOT NULL COMMENT '角色：BOSS(老板)/ADMIN(管理员)/STAFF(普通员工)',
+    enabled       TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '账号是否启用（1启用/0停用）',
+    created_at    DATETIME(6)  NOT NULL COMMENT '创建时间',
+    updated_at    DATETIME(6)  NOT NULL COMMENT '更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_sys_user_username (username),
+    KEY idx_sys_user_role (role)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统账号与角色权限表';

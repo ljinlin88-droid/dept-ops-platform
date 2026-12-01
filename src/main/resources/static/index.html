@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/css/app.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <div id="appShell" class="app-shell hidden">
     <!-- Top Header -->
     <header class="topbar">
       <div class="topbar-brand">
@@ -36,14 +36,21 @@
       </div>
 
       <div class="topbar-actions">
-        <a class="btn btn-ghost" href="/api-docs.html" target="_blank" rel="noopener">
+        <a class="btn btn-ghost btn-sm" href="/api-docs.html" target="_blank" rel="noopener">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
           <span>API 文档</span>
         </a>
-        <button id="btnCreateSystem" class="btn btn-primary" type="button">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <button id="btnManageUsers" class="btn btn-secondary btn-sm hidden" type="button">账号权限</button>
+        <button id="btnCreateSystem" class="btn btn-primary btn-sm hidden" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           <span>录入系统</span>
         </button>
+        <div class="user-bar">
+          <span id="currentUserName" class="user-bar-name"></span>
+          <span id="currentUserRoleBadge" class="role-chip"></span>
+          <button id="btnChangePwd" class="link-btn" type="button" title="修改登录密码">改密</button>
+          <button id="btnLogout" class="link-btn" type="button" style="color:var(--ink-secondary);" title="退出当前账号">退出</button>
+        </div>
       </div>
     </header>
 
@@ -57,7 +64,7 @@
         </div>
         <nav id="categoryNav" class="category-nav"></nav>
         <div class="sidebar-footer">
-          <div class="sidebar-hint">用于内部长期运维系统归档与项目交接查阅，点击任意系统查看部署详情与资料。</div>
+          <div id="sidebarRoleHint" class="sidebar-hint">用于内部长期运维系统归档与项目交接查阅，点击任意系统查看部署详情与资料。</div>
         </div>
       </aside>
       <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
@@ -290,6 +297,78 @@
         </form>
         <div id="categoryManageList" class="cat-manage-list"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Boss User & Role Management -->
+  <div id="userModalOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="userModalTitle">账号与角色权限管理（Boss 专属）</h2>
+        <button id="btnCloseUserModal" class="icon-btn" type="button" aria-label="关闭弹窗">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="userErrorBanner" class="error-banner hidden"></div>
+        <form id="userForm" class="cat-form" novalidate>
+          <input id="userEditId" type="hidden" />
+          <div class="user-form-grid">
+            <input id="userUsernameInput" type="text" maxlength="64" required placeholder="登录账号 *（字母/数字/下划线）" />
+            <input id="userDisplayNameInput" type="text" maxlength="64" required placeholder="显示姓名 *" />
+            <select id="userRoleSelect">
+              <option value="STAFF">普通员工（只读查看与下载）</option>
+              <option value="ADMIN">管理员（系统与分类增删改）</option>
+              <option value="BOSS">Boss（全权限 + 账号管理）</option>
+            </select>
+            <input id="userPasswordInput" type="password" maxlength="64" placeholder="初始密码（编辑时留空表示不改密）" />
+          </div>
+          <div class="cat-form-row" style="align-items:center;justify-content:space-between;">
+            <label class="radio-option" style="font-size:13px;">
+              <input id="userEnabledCheckbox" type="checkbox" checked />
+              <span>账号启用状态</span>
+            </label>
+            <div style="display:flex;gap:8px;">
+              <button id="btnResetUserForm" class="btn btn-secondary btn-sm hidden" type="button">取消编辑</button>
+              <button id="btnSaveUser" class="btn btn-primary btn-sm" type="submit">添加账号</button>
+            </div>
+          </div>
+        </form>
+        <div id="userManageList" class="cat-manage-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Change Own Password -->
+  <div id="pwdModalOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pwdModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="pwdModalTitle">修改登录密码</h2>
+        <button id="btnClosePwdModal" class="icon-btn" type="button" aria-label="关闭弹窗">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="pwdForm" novalidate>
+        <div class="modal-body">
+          <div id="pwdErrorBanner" class="error-banner hidden"></div>
+          <div class="field">
+            <label for="oldPwdInput">原密码 <span class="req">*</span></label>
+            <input id="oldPwdInput" type="password" required placeholder="输入当前密码" />
+          </div>
+          <div class="field">
+            <label for="newPwdInput">新密码（至少 6 位） <span class="req">*</span></label>
+            <input id="newPwdInput" type="password" required placeholder="输入新密码" />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="confirmPwdInput">确认新密码 <span class="req">*</span></label>
+            <input id="confirmPwdInput" type="password" required placeholder="再次输入新密码" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btnCancelPwdModal" class="btn btn-secondary" type="button">取消</button>
+          <button id="btnSubmitPwd" class="btn btn-primary" type="submit">确认修改</button>
+        </div>
+      </form>
     </div>
   </div>
 

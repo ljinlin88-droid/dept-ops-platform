@@ -15,7 +15,8 @@
   - 宣传视频双模式（支持填写内网/外链 URL 或本地上传并在网页内通过 HTTP Range 分片拖动播放）
   - 架构图多图上传、全屏缩放灯箱预览与下载
   - 汇报 PPT 多份上传与保留原始中文文件名下载
-- **完善接口文档与测试覆盖**：内置 Swagger UI、HTTP/curl 调用示例文件及自动化单元/集成测试套件。
+- **三级账号与角色权限体系**：内置账号密码登录（BCrypt 加密 + HttpOnly 会话），支持 **Boss（全权限 + 账号管理）**、**管理员（系统与分类增删改）**、**普通员工（只读查阅与下载）**，前端按角色隐藏按钮且后端接口强制拦截（401/403）。
+- **完善接口文档与测试覆盖**：内置全中文离线 API 文档与调试台（`/api-docs.html`）、Swagger UI、HTTP/curl 调用示例文件及自动化单元/集成测试套件。
 
 ---
 
@@ -27,12 +28,15 @@
 # macOS / Linux
 ./start.sh
 
+# 若 8080 端口被占用，可指定端口：
+SERVER_PORT=18080 ./start.sh
+
 # Windows
 start.bat
 ```
 
 启动完成后打开浏览器访问：
-- **平台主页**：`http://localhost:8080`
+- **平台主页（登录入口）**：`http://localhost:8080`（默认内置体验账号：`boss / Boss@2026`、`admin / Admin@2026`、`staff / Staff@2026`）
 - **中文 API 文档与调试台**：`http://localhost:8080/api-docs.html`
 - **原版 Swagger UI**：`http://localhost:8080/swagger-ui.html`
 
