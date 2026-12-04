@@ -1,31 +1,35 @@
 :root {
-  --bg-canvas: #F5F7FA;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F0F4F8;
-  --border-hairline: #DCE2EA;
-  --border-strong: #C5D0DE;
-  --ink-primary: #142030;
-  --ink-secondary: #526075;
-  --ink-muted: #7B899C;
-  --accent: #1D5BFF;
-  --accent-hover: #1549D6;
-  --accent-soft: #EBF1FF;
-  --status-running: #15803D;
-  --status-running-bg: #ECFDF3;
-  --status-maint: #B45309;
-  --status-maint-bg: #FEF7EC;
+  --bg-canvas: #EDF7FD;
+  --bg-surface: rgba(255, 255, 255, 0.80);
+  --bg-surface-solid: #FFFFFF;
+  --bg-subtle: rgba(232, 245, 253, 0.85);
+  --border-hairline: rgba(148, 184, 214, 0.36);
+  --border-strong: rgba(125, 166, 202, 0.56);
+  --ink-primary: #152538;
+  --ink-secondary: #4E637A;
+  --ink-muted: #748BA3;
+  --accent: #1677FF;
+  --accent-hover: #0D62DC;
+  --accent-soft: #E5F3FF;
+  --accent-mint: #14B8A6;
+  --accent-gradient: linear-gradient(135deg, #1677FF 0%, #0EA5E9 55%, #14B8A6 100%);
+  --card-shadow: 0 10px 30px -14px rgba(14, 116, 195, 0.16), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --status-running: #0F9F6E;
+  --status-running-bg: #E6FBF3;
+  --status-maint: #C26A0A;
+  --status-maint-bg: #FFF6E5;
   --status-dep: #64748B;
-  --status-dep-bg: #F1F5F9;
-  --danger: #DC2626;
-  --danger-hover: #B91C1C;
-  --danger-bg: #FEF2F2;
+  --status-dep-bg: #EFF4F8;
+  --danger: #E11D48;
+  --danger-hover: #BE123C;
+  --danger-bg: #FFF1F2;
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --topbar-h: 58px;
-  --sidebar-w: 244px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --topbar-h: 60px;
+  --sidebar-w: 248px;
 }
 
 *, *::before, *::after {
@@ -35,13 +39,28 @@
 html, body {
   margin: 0;
   padding: 0;
-  height: 100%;
-  background: var(--bg-canvas);
+  min-height: 100%;
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(rgba(14, 116, 180, 0.065) 1px, transparent 1px),
+    linear-gradient(155deg, #EBF7FF 0%, #F1FCF9 50%, #EAF3FF 100%);
+  background-size: 24px 24px, 100% 100%;
+  background-attachment: fixed;
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+.scifi-bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
 }
 
 button, input, select, textarea {
@@ -74,6 +93,8 @@ a:hover {
 
 /* App Shell */
 .app-shell {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -85,9 +106,12 @@ a:hover {
   top: 0;
   z-index: 30;
   height: var(--topbar-h);
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border-hairline);
-  padding: 0 20px;
+  box-shadow: 0 4px 20px -10px rgba(14, 116, 195, 0.14);
+  padding: 0 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -102,15 +126,16 @@ a:hover {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
-  background: var(--ink-primary);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-gradient);
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 6px 16px -6px rgba(14, 132, 233, 0.45);
 }
 
 .brand-text {
@@ -122,16 +147,17 @@ a:hover {
 
 .brand-title {
   font-size: 15.5px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .brand-sub {
   font-size: 12px;
-  color: var(--ink-secondary);
-  padding: 1px 7px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
+  font-weight: 500;
+  color: #0369A1;
+  padding: 2px 9px;
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.92), rgba(209, 250, 229, 0.78));
+  border: 1px solid rgba(125, 211, 252, 0.55);
   border-radius: 999px;
 }
 
@@ -143,7 +169,7 @@ a:hover {
 
 .topbar-search .search-icon {
   position: absolute;
-  left: 11px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--ink-muted);
@@ -153,16 +179,17 @@ a:hover {
 .topbar-search input {
   width: 100%;
   height: 36px;
-  padding: 0 12px 0 34px;
-  background: var(--bg-canvas);
+  padding: 0 12px 0 36px;
+  background: rgba(241, 248, 252, 0.86);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  transition: border-color 0.15s, background 0.15s;
+  border-radius: 999px;
+  transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
 }
 
 .topbar-search input:focus {
-  background: var(--bg-surface);
+  background: #FFFFFF;
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.12);
   outline: none;
 }
 
@@ -202,17 +229,18 @@ a:hover {
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--accent-gradient);
   color: #FFFFFF;
+  box-shadow: 0 6px 16px -6px rgba(14, 132, 233, 0.42);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  filter: brightness(1.05);
   text-decoration: none;
 }
 
 .btn-secondary {
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.88);
   border-color: var(--border-strong);
   color: var(--ink-primary);
 }
@@ -298,11 +326,13 @@ a:hover {
 .sidebar {
   width: var(--sidebar-w);
   flex-shrink: 0;
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-right: 1px solid var(--border-hairline);
   display: flex;
   flex-direction: column;
-  padding: 18px 12px 16px;
+  padding: 20px 14px 18px;
 }
 
 .sidebar-header {
@@ -341,12 +371,13 @@ a:hover {
 }
 
 .cat-nav-item:hover {
-  background: var(--bg-canvas);
+  background: rgba(224, 242, 254, 0.55);
 }
 
 .cat-nav-item.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.94), rgba(209, 250, 229, 0.68));
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #0B63D6;
   font-weight: 600;
 }
 
@@ -359,16 +390,17 @@ a:hover {
 .cat-nav-count {
   font-family: var(--font-mono);
   font-size: 12px;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: var(--bg-subtle);
+  background: rgba(235, 245, 252, 0.9);
   color: var(--ink-secondary);
   flex-shrink: 0;
 }
 
 .cat-nav-item.active .cat-nav-count {
-  background: #D8E4FF;
-  color: var(--accent);
+  background: #FFFFFF;
+  color: #0B63D6;
+  box-shadow: 0 1px 4px rgba(14, 116, 195, 0.14);
 }
 
 .sidebar-footer {
@@ -422,17 +454,20 @@ a:hover {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding: 6px 12px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  padding: 7px 14px;
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: var(--card-shadow);
+  border-radius: 12px;
 }
 
 .metric-chip-val {
   font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink-primary);
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #0B63D6;
 }
 
 .metric-chip-lbl {
@@ -452,31 +487,37 @@ a:hover {
 
 .segmented-control {
   display: inline-flex;
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  padding: 3px;
-  gap: 2px;
+  border-radius: 11px;
+  padding: 4px;
+  gap: 3px;
+  box-shadow: 0 4px 14px -8px rgba(14, 116, 195, 0.14);
 }
 
 .seg-btn {
   border: none;
   background: transparent;
-  padding: 5px 12px;
-  border-radius: 5px;
+  padding: 5px 13px;
+  border-radius: 8px;
   font-size: 13px;
   color: var(--ink-secondary);
   cursor: pointer;
+  transition: background 0.14s, color 0.14s;
 }
 
 .seg-btn:hover {
   color: var(--ink-primary);
+  background: rgba(224, 242, 254, 0.52);
 }
 
 .seg-btn.active {
-  background: var(--ink-primary);
+  background: var(--accent-gradient);
   color: #FFFFFF;
-  font-weight: 500;
+  font-weight: 600;
+  box-shadow: 0 4px 12px -4px rgba(14, 132, 233, 0.42);
 }
 
 .toolbar-meta {
@@ -486,9 +527,12 @@ a:hover {
 
 /* Ledger Table */
 .ledger-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
   overflow: hidden;
 }
 
@@ -505,18 +549,18 @@ a:hover {
 
 .ledger-table th {
   text-align: left;
-  padding: 11px 16px;
+  padding: 12px 16px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--ink-secondary);
-  background: #FAFBFC;
+  color: #3B5570;
+  background: rgba(228, 244, 255, 0.68);
   border-bottom: 1px solid var(--border-hairline);
   white-space: nowrap;
 }
 
 .ledger-table td {
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--border-hairline);
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(186, 214, 236, 0.34);
   vertical-align: middle;
 }
 
@@ -526,11 +570,11 @@ a:hover {
 
 .ledger-table tbody tr {
   cursor: pointer;
-  transition: background 0.1s;
+  transition: background 0.14s;
 }
 
 .ledger-table tbody tr:hover {
-  background: #F8FAFD;
+  background: rgba(224, 242, 254, 0.44);
 }
 
 .sys-cell-title {
@@ -697,9 +741,12 @@ a:hover {
 }
 
 .dossier-header {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
   padding: 22px 24px;
   margin-bottom: 18px;
 }
@@ -754,9 +801,12 @@ a:hover {
 }
 
 .dossier-section {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
   padding: 20px 24px;
   margin-bottom: 18px;
 }
@@ -814,9 +864,9 @@ a:hover {
 .env-badge {
   font-size: 12px;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--ink-primary);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-gradient);
   color: #FFFFFF;
 }
 
@@ -995,10 +1045,11 @@ a:hover {
 .drawer {
   width: min(780px, 100vw);
   height: 100%;
-  background: var(--bg-surface);
+  background: var(--bg-surface-solid);
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--border-hairline);
+  box-shadow: -16px 0 40px -12px rgba(15, 23, 42, 0.16);
 }
 
 .drawer-header {
@@ -1249,9 +1300,10 @@ a:hover {
 /* Centered Modals */
 .modal {
   margin: auto;
-  background: var(--bg-surface);
+  background: var(--bg-surface-solid);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.22);
   overflow: hidden;
   max-height: 88vh;
   display: flex;
@@ -1426,10 +1478,10 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 6px 3px 10px;
-  background: var(--bg-canvas);
+  padding: 4px 8px 4px 12px;
+  background: rgba(240, 249, 255, 0.85);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  border-radius: 999px;
 }
 
 .user-bar-name {
@@ -1445,28 +1497,28 @@ a:hover {
 .role-chip {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .role-BOSS {
-  background: #1D5BFF;
+  background: var(--accent-gradient);
   color: #FFFFFF;
 }
 
 .role-ADMIN {
-  background: #ECFDF3;
-  color: #15803D;
-  border: 1px solid #BBF7D0;
+  background: #E6FBF3;
+  color: #0F766E;
+  border: 1px solid #99F6E4;
 }
 
 .role-STAFF {
-  background: #F1F5F9;
-  color: #475569;
-  border: 1px solid #CBD5E1;
+  background: #EDF4FA;
+  color: #475E78;
+  border: 1px solid #CBDCEB;
 }
 
 .modal-lg {

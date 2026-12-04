@@ -1,4 +1,7 @@
-import { api } from './api.js?v=20261202';
+import { api } from './api.js?v=20261204';
+import { initSciFiBackground } from './scifi-bg.js?v=20261204';
+
+initSciFiBackground('scifiBgCanvas', { mode: 'login' });
 
 const form = document.getElementById('loginForm');
 const usernameInput = document.getElementById('loginUsername');

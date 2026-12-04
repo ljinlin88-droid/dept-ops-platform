@@ -1,4 +1,5 @@
-import { api } from './api.js?v=20261202';
+import { api } from './api.js?v=20261204';
+import { initSciFiBackground } from './scifi-bg.js?v=20261204';
 import {
   escapeHtml,
   isSafeHttpUrl,
@@ -8,7 +9,9 @@ import {
   isImageAttachment,
   showToast,
   copyToClipboard
-} from './utils.js?v=20261202';
+} from './utils.js?v=20261204';
+
+initSciFiBackground('scifiBgCanvas', { mode: 'app' });
 
 const state = {
   currentUser: null,
